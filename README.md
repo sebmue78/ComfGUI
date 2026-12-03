@@ -61,3 +61,7 @@ und Ton sind deshalb für beide gleich, und die Ergebnisse lassen sich Frame fü
 4. Zweiter Anker-Frame für lange Shots (Ripple), Viggle-Edit-Modus, Text-Encoder auf zweite GPU.
 6. ComfyUI ≥ 0.43 voraussetzen und beim Verbinden prüfen.
 5. Viggle-Prompt optional von einem lokalen LLM aus dem bearbeiteten Frame schreiben lassen.
+
+## Lizenz
+
+AGPL-3.0 (wie Kokon Modal). Modelle und Custom Nodes haben eigene Lizenzen – siehe Einrichtung in der App.
