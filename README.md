@@ -66,7 +66,18 @@ Ein Tab ist ein Ordner mit `tab.json` (Format in [src/shell/tabFormat.ts](src/sh
 - **Spezial-Tabs** (`"ui": "builtin:<name>"`) bringen eine eigene Oberfläche mit, die in die App eingebaut ist – wie der Replacer.
 
 **Tab importieren** prüft `tab.json`, zeigt Node-Packs mit ihrer Quelle, Modelle und Lizenzen und kopiert den Ordner
-erst danach nach `tabs/`. Custom Nodes und Modelle installiert die App in dieser Version noch nicht.
+erst danach nach `tabs/`.
+
+**Was ein Tab braucht** (Info-Knopf im Tab, beim Replacer „Modelle & Nodes“) prüft gegen das verbundene ComfyUI, was fehlt:
+
+- **Eigenes ComfyUI:** „Fehlendes installieren“. Node-Packs kommen per Git (ohne Git als ZIP) oder – bei Quellen wie
+  `huggingface.co/<repo>/tree/<rev>/<ordner>` – nur als dieser eine Ordner nach `custom_nodes/`, danach ihre
+  `requirements.txt` mit uv; ComfyUI startet neu. Modelle werden nach `models/<ordner>/` geladen, abgebrochene Downloads
+  setzen fort. Vorher werden die Quellen und die Lizenzen bestätigt; die Bestätigungen stehen in `comfgui.json`.
+  Für gesperrte Hugging-Face-Repos liest die App ein `HF_TOKEN` aus der Umgebung.
+- **Vorhandenes oder entferntes ComfyUI:** die App installiert dort nichts selbst, sondern zeigt für jedes fehlende Teil
+  den Zielpfad (beim vorhandenen ComfyUI absolut, beim entfernten relativ zum ComfyUI-Ordner), einen Direkt-Link und
+  Befehle zum Kopieren (`git clone`, `hf download`, `curl`).
 
 ## Aufbau
 
@@ -81,7 +92,7 @@ erst danach nach `tabs/`. Custom Nodes und Modelle installiert die App in dieser
 
 ## Offen (nächste Schritte)
 
-1. Custom Nodes und Modelle aus der App installieren (mit Lizenz-Bestätigung und Download-Fortschritt).
+1. Mindestversionen der Node-Packs prüfen; Speicherplatz vor großen Downloads prüfen.
 2. Updates von ComfyUI, Nodes und Tabs mit Snapshot und Rollback.
 3. Einfache Tabs direkt aus einem ComfyUI-Workflow erzeugen (Eingaben anklicken statt tab.json schreiben).
 4. Ein echter Lauf des Replacers auf dem 3090-Rig; Node-Packs auf getestete Mindestversionen setzen.

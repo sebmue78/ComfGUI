@@ -1,6 +1,7 @@
 // ComfGUI's native side: app settings, the resource folder, installing and running ComfyUI, tabs on disk.
 // The interface (src/) does everything else and talks to ComfyUI through the http/websocket plugins.
 
+mod assets;
 mod comfy;
 mod install;
 mod proc;
@@ -52,6 +53,7 @@ pub fn run() {
         })
         .manage(comfy::ComfyProcess::default())
         .manage(Arc::new(install::Installer::default()))
+        .manage(Arc::new(assets::Assets::default()))
         .invoke_handler(tauri::generate_handler![
             config_load,
             config_save,
@@ -64,6 +66,10 @@ pub fn run() {
             comfy::comfy_running,
             install::install_comfy,
             install::install_cancel,
+            assets::nodes_install,
+            assets::models_download,
+            assets::assets_cancel,
+            assets::licences_accept,
             tabs::tabs_list,
             tabs::tab_inspect,
             tabs::tab_install,

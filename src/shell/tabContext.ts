@@ -3,6 +3,7 @@
 
 import type { Comfy, SystemInfo } from "../comfy/comfy";
 import type { BackendState } from "./backend";
+import type { SetupInfo } from "./Requirements";
 import type { InstalledTab } from "./tabFormat";
 
 export type TabContext = {
@@ -13,4 +14,5 @@ export type TabContext = {
   sidebar: HTMLElement | null; // a slot in the app sidebar for the tab's own list (projects …)
   theme: "light" | "dark";
   openSettings: () => void;
+  setup: SetupInfo; // where ComfyUI lives: install into it, or tell where things go
 };

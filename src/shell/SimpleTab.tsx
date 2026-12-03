@@ -167,7 +167,7 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
               </button>
             </div>
             {m.description && <p className="lead">{m.description}</p>}
-            <Requirements m={m} comfy={ctx.comfy} info={ctx.backend.info} />
+            <Requirements m={m} comfy={ctx.comfy} info={ctx.backend.info} setup={ctx.setup} />
           </div>
         </div>
       )}

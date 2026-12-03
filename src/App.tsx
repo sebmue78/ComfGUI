@@ -11,6 +11,8 @@ import { ImportDialog } from "./shell/ImportDialog";
 import { SettingsDialog } from "./shell/SettingsDialog";
 import { TabHost } from "./shell/TabHost";
 import { listTabs } from "./shell/tabs";
+import type { SetupInfo } from "./shell/Requirements";
+import { host } from "./shell/host";
 import type { InstalledTab } from "./shell/tabFormat";
 import { TabIcon } from "./ui/TabIcon";
 import { Mark } from "./ui/Mark";
@@ -51,6 +53,19 @@ export function App() {
   }, [cfg?.setupDone, reloadTabs]);
 
   const byId = useMemo(() => new Map(tabs.map((t) => [t.manifest.id, t])), [tabs]);
+  const setup: SetupInfo = useMemo(
+    () => ({
+      kind: cfg?.backend.kind ?? "remote",
+      canInstall: host.desktop && cfg?.backend.kind === "managed" && !!cfg.resourceDir,
+      resourceDir: cfg?.resourceDir,
+      comfyDir: cfg?.backend.comfyDir,
+      restartComfy: async () => {
+        await backend.stop();
+        await backend.start();
+      },
+    }),
+    [cfg?.backend.kind, cfg?.resourceDir, cfg?.backend.comfyDir, backend.stop, backend.start],
+  );
   if (!cfg) return null;
   if (!cfg.setupDone) return <FirstRun cfg={cfg} onDone={(c) => update({ ...c, setupDone: true })} />;
 
@@ -140,6 +155,7 @@ export function App() {
                     sidebar: slot,
                     theme: cfg.theme,
                     openSettings: () => setSettingsOpen(true),
+                    setup,
                   }}
                 />
               </Suspense>

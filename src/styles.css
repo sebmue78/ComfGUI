@@ -308,3 +308,8 @@ textarea.field.plain { font-family: inherit; font-size: 13px; min-height: 70px; 
 .choice svg { color: var(--text); margin-bottom: 4px; }
 .plan { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 640px) { .choices { grid-template-columns: 1fr; } }
+.provision { display: flex; flex-direction: column; gap: 8px; }
+.provision h3 { margin: 6px 0 0; }
+.err-text { grid-column: 2 / 4; color: #d33 !important; }
+.hint code { font-size: 11px; }
+.model .sub a { color: var(--text-2); }
