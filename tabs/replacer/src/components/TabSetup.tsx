@@ -1,35 +1,25 @@
-import { Check, Copy, Download, Loader2, Minus, Plug, X } from "lucide-react";
+// The replacer's own setup: GPU profile, models, licences and node packs. The ComfyUI connection itself
+// is the shell's (Einstellungen).
+
+import { Check, Copy, Download, Minus, Server, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Comfy } from "../lib/comfy";
-import { GPU_PROFILES, LICENCES, NODE_PACKS, modelsFor, type GpuProfile, type LicenceId } from "../lib/manifest";
+import type { TabContext } from "../../../../src/shell/tabContext";
+import { requirementsOf } from "../../../../src/shell/tabFormat";
+import { ExtLink } from "../../../../src/ui/ExtLink";
+import { GPU_PROFILES, LICENCES, MANIFEST, NODE_PACKS, modelsFor, type GpuProfile, type LicenceId } from "../lib/manifest";
 
-export type Settings = { url: string; gpu: GpuProfile; theme: "light" | "dark"; fastAttention: boolean };
-export type Conn = { state: "checking" | "ok" | "off"; gpu?: string; vramGb?: number; version?: string };
-
-const ROLE_LABEL: Record<string, string> = {
-  h3_text_encoder: "H3 Text-Encoder",
-  h3_video_vae: "H3 Video-VAE",
-  h3_audio_vae: "H3 Audio-VAE",
-  ripple_base: "H3 FL2VA (Basis für Ripple)",
-  ripple_flex_lora: "Pika Flex LoRA",
-  ripple_lora: "H3 Ripple LoRA",
-  viggle_swap: "Viggle Remake Swap",
-  qwen_model: "Qwen Image 2.1",
-  qwen_text_encoder: "Qwen Text-Encoder",
-  qwen_vae: "Qwen VAE",
-};
+export type Settings = { gpu: GpuProfile; fastAttention: boolean };
 
 type Props = {
+  ctx: TabContext;
   settings: Settings;
-  conn: Conn;
   demo: boolean;
   onSettings: (s: Settings) => void;
-  onReconnect: () => void;
   onClose: () => void;
 };
 
-export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }: Props) {
-  const [url, setUrl] = useState(settings.url);
+export function TabSetup({ ctx, settings, demo, onSettings, onClose }: Props) {
+  const conn = ctx.backend.info;
   const [present, setPresent] = useState<{ missing: Set<string>; classes: string[] } | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [dl, setDl] = useState<Record<string, number>>({}); // demo download progress 0..1
@@ -40,11 +30,11 @@ export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }
 
   // real backend: which files and node classes ComfyUI already has
   useEffect(() => {
-    if (conn.state !== "ok") return setPresent(null);
-    new Comfy(settings.url)
-      .preflight(settings.gpu)
+    if (!ctx.comfy) return setPresent(null);
+    ctx.comfy
+      .preflight(requirementsOf(MANIFEST, settings.gpu))
       .then((r) => setPresent({ missing: new Set(r.missingModels), classes: r.missingClasses }), () => setPresent(null));
-  }, [conn.state, settings.url, settings.gpu]);
+  }, [ctx.comfy, settings.gpu]);
 
   const suggested: GpuProfile | null = conn.gpu ? (/RTX 50/i.test(conn.gpu) ? "rtx50" : (conn.vramGb ?? 0) >= 16 ? "24gb" : "12gb") : null;
 
@@ -72,26 +62,32 @@ export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog" role="dialog" aria-label="Einrichtung">
         <div className="head">
-          <h2>Einrichtung</h2>
+          <h2>Replacer · Modelle &amp; Nodes</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Schließen">
             <X size={16} />
           </button>
         </div>
 
         <section>
-          <h3>ComfyUI-Backend</h3>
-          <div className="conn">
-            <input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://127.0.0.1:8188" />
-            <button className="btn ghost small" onClick={() => (onSettings({ ...settings, url }), onReconnect())}>
-              <Plug size={14} /> Verbinden
+          <h3>ComfyUI</h3>
+          <div className="status-line">
+            <span className={`dot ${ctx.comfy ? "ok" : "warn"}`} />
+            <span style={{ flex: 1 }}>
+              {ctx.comfy ? (
+                <>
+                  Verbunden · {conn.gpu ?? "GPU"}
+                  {conn.vramGb ? ` · ${conn.vramGb} GB VRAM` : ""}
+                  {conn.version ? ` · ComfyUI ${conn.version}` : ""}
+                </>
+              ) : (
+                "Kein ComfyUI erreichbar – der Tab läuft im Demo-Modus."
+              )}
+            </span>
+            <button className="btn ghost small" onClick={ctx.openSettings}>
+              <Server size={14} /> Verbindung
             </button>
           </div>
-          <div className="status-line">
-            {conn.state === "checking" ? <Loader2 size={14} className="spin" /> : <span className={`dot ${conn.state === "ok" ? "ok" : "warn"}`} />}
-            {conn.state === "ok" && <>Verbunden · {conn.gpu ?? "GPU"}{conn.vramGb ? ` · ${conn.vramGb} GB VRAM` : ""}{conn.version ? ` · ComfyUI ${conn.version}` : ""}</>}
-            {conn.state === "off" && <>Kein ComfyUI erreichbar – die App läuft im Demo-Modus. Im Browser ComfyUI mit <code>--enable-cors-header</code> starten.</>}
-            {conn.state === "checking" && "Verbinde …"}
-          </div>
+          {MANIFEST.requires?.note && <div className="status-line">{MANIFEST.requires.note}</div>}
         </section>
 
         <section>
@@ -121,7 +117,7 @@ export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }
                 <div className="model" key={m.file}>
                   {have === undefined ? <Minus size={14} color="var(--text-3)" /> : have ? <Check size={14} color="var(--ok)" /> : <Download size={14} color="var(--text-3)" />}
                   <div>
-                    <div>{ROLE_LABEL[m.role]}</div>
+                    <div>{m.label}</div>
                     <div className="name">
                       {m.folder}/{m.file}
                     </div>
@@ -148,9 +144,7 @@ export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }
           {licences.map((l) => (
             <div className="licence" key={l}>
               <b>{LICENCES[l].name}.</b> {LICENCES[l].note}{" "}
-              <a href={LICENCES[l].url} target="_blank" rel="noreferrer">
-                Bedingungen lesen
-              </a>
+              <ExtLink href={LICENCES[l].url}>Bedingungen lesen</ExtLink>
             </div>
           ))}
           <label className="check">
@@ -182,7 +176,8 @@ export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }
                   <div>
                     <div>{n.name}</div>
                     <div className="sub">
-                      {n.licence} · Version fest gepinnt{n.commit === "TODO" ? " (noch offen)" : ""}
+                      {n.licence} · Mindestversion {n.minVersion ?? "noch offen"} ·{" "}
+                      <ExtLink href={n.source}>Quelle</ExtLink>
                       {"note" in n && n.note ? ` · ${n.note}` : ""}
                     </div>
                   </div>
@@ -193,21 +188,10 @@ export function Setup({ settings, conn, demo, onSettings, onReconnect, onClose }
           </div>
         </section>
 
-        <section>
-          <h3>Darstellung</h3>
-          <div className="seg" style={{ alignSelf: "flex-start" }}>
-            {(["light", "dark"] as const).map((t) => (
-              <button key={t} className={settings.theme === t ? "on" : ""} onClick={() => onSettings({ ...settings, theme: t })}>
-                {t === "light" ? "Hell" : "Dunkel"}
-              </button>
-            ))}
-          </div>
-        </section>
-
         <p className="based">
           Workflow-Idee: AmberNova Studio („Ripple vs Viggle“). Graph nach dem MIT-Beispiel von{" "}
-          <a href="https://github.com/WepeNerd/ComfyUI-WepeNerd" target="_blank" rel="noreferrer">WepeNerd</a> und den Workflows von{" "}
-          <a href="https://huggingface.co/Viggle/Viggle-Remake" target="_blank" rel="noreferrer">Viggle Remake</a>.
+          <ExtLink href="https://github.com/WepeNerd/ComfyUI-WepeNerd">WepeNerd</ExtLink> und den Workflows von{" "}
+          <ExtLink href="https://huggingface.co/Viggle/Viggle-Remake">Viggle Remake</ExtLink>.
         </p>
       </div>
     </div>

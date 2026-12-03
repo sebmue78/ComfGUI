@@ -1,194 +1,66 @@
-import { AlertCircle, Clapperboard, Film, Plus, Settings as Cog, Square, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import sampleUrl from "./assets/sample.webm";
-import { Composer, vigglePromptOf } from "./components/Composer";
-import { Mark } from "./components/Mark";
-import { Setup, type Conn, type Settings } from "./components/Setup";
-import { Stage } from "./components/Stage";
-import { Timeline } from "./components/Timeline";
-import { Comfy, type Progress } from "./lib/comfy";
-import { ComfyEngine, DemoEngine, grabFrame, type Engine, type ModelId } from "./lib/engine";
-import { FPS, gridFrames } from "./lib/manifest";
-import { clamp, shotKey, windowFrames, type Project, type View } from "./lib/project";
+// The ComfGUI shell: sidebar with the installed tabs, a tab bar for the open ones, settings and the
+// first-run setup. Tabs stay mounted while they are open, so switching keeps their state.
 
-const SETTINGS_KEY = "comfgui.settings";
-const FORCE_DEMO = import.meta.env.MODE === "demo";
-
-function loadSettings(): Settings {
-  const base: Settings = { url: "http://127.0.0.1:8188", gpu: "24gb", fastAttention: false, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" };
-  try {
-    return { ...base, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") };
-  } catch {
-    return base;
-  }
-}
-
-async function readVideo(file: File): Promise<{ duration: number; thumbs: string[] }> {
-  const v = document.createElement("video");
-  v.muted = true;
-  v.src = URL.createObjectURL(file);
-  await new Promise<void>((res, rej) => ((v.onloadedmetadata = () => res()), (v.onerror = () => rej(new Error("Video lässt sich nicht lesen")))));
-  const duration = v.duration;
-  URL.revokeObjectURL(v.src);
-  const n = 14;
-  const thumbs: string[] = [];
-  for (let i = 0; i < n; i++) thumbs.push(await grabFrame(file, ((i + 0.5) / n) * duration));
-  return { duration, thumbs };
-}
+import { Home, PackagePlus, Settings as Cog, X } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { backendText, useBackend } from "./shell/backend";
+import { loadConfig, saveConfig, type AppConfig } from "./shell/config";
+import { FirstRun } from "./shell/FirstRun";
+import { HomeView } from "./shell/HomeView";
+import { ImportDialog } from "./shell/ImportDialog";
+import { SettingsDialog } from "./shell/SettingsDialog";
+import { TabHost } from "./shell/TabHost";
+import { listTabs } from "./shell/tabs";
+import type { InstalledTab } from "./shell/tabFormat";
+import { TabIcon } from "./ui/TabIcon";
+import { Mark } from "./ui/Mark";
 
 export function App() {
-  const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [conn, setConn] = useState<Conn>({ state: FORCE_DEMO ? "off" : "checking" });
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [currentId, setCurrentId] = useState<string | null>(null);
-  const [setupOpen, setSetupOpen] = useState(false);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [playhead, setPlayhead] = useState(0);
-  const [seekTo, setSeekTo] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [over, setOver] = useState(false);
-  const abort = useRef<AbortController | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  const p = projects.find((x) => x.id === currentId) ?? null;
-  const engine: Engine = useMemo(() => (conn.state === "ok" ? new ComfyEngine(new Comfy(settings.url)) : new DemoEngine()), [conn.state, settings.url]);
+  const [cfg, setCfg] = useState<AppConfig | null>(null);
+  const [tabs, setTabs] = useState<InstalledTab[]>([]);
+  const [broken, setBroken] = useState<{ dir: string; problems: string[] }[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const backend = useBackend(cfg);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-    try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-      localStorage.setItem("comfgui.theme", settings.theme);
-    } catch {
-      /* storage blocked */
-    }
-  }, [settings]);
+    loadConfig().then(setCfg);
+  }, []);
 
-  const connect = useCallback(() => {
-    if (FORCE_DEMO) return;
-    setConn({ state: "checking" });
-    new Comfy(settings.url).ping().then((r) => setConn(r.ok ? { state: "ok", gpu: r.gpu, vramGb: r.vramGb, version: r.version } : { state: "off" }));
-  }, [settings.url]);
-  useEffect(connect, [connect]);
+  const update = useCallback((patch: Partial<AppConfig>) => {
+    setCfg((c) => {
+      if (!c) return c;
+      const next = { ...c, ...patch };
+      saveConfig(next);
+      return next;
+    });
+  }, []);
 
-  const update = useCallback(
-    (patch: Partial<Project>) => setProjects((ps) => ps.map((x) => (x.id === currentId ? clamp({ ...x, ...patch }) : x))),
-    [currentId],
-  );
+  useEffect(() => {
+    if (cfg) document.documentElement.dataset.theme = cfg.theme;
+  }, [cfg?.theme]);
 
-  const open = async (file: File) => {
-    if (!file.type.startsWith("video/")) return setError("Bitte eine Videodatei wählen (mp4, mov, webm).");
-    setError(null);
-    setLoading(true);
-    try {
-      const { duration, thumbs } = await readVideo(file);
-      // 124 frames (5,17 s): long enough for Viggle (≥ 90) and safe for int8 at 736p on 24 GB
-      const seconds = Math.min(124 / FPS, duration);
-      const proj: Project = clamp({
-        id: crypto.randomUUID(),
-        name: file.name.replace(/\.[^.]+$/, ""),
-        file,
-        url: URL.createObjectURL(file),
-        duration,
-        thumbs,
-        windowStart: 0,
-        seconds,
-        megapixels: 0.25,
-        marker: Math.round(gridFrames(seconds) / 3),
-        instruction: "",
-        seed: 123456,
-        viggleSeed: Math.floor(Math.random() * 2 ** 31),
-        results: {},
-        choice: "both",
-        viggle: { original: "", look: "", action: "" },
-        shortEdge: 480,
-        step: "edit",
-        view: "original",
-        createdAt: Date.now(),
-      });
-      setProjects((ps) => [proj, ...ps]);
-      setCurrentId(proj.id);
-      setSeekTo(proj.marker);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
+  const reloadTabs = useCallback(async () => {
+    const r = await listTabs(cfg?.resourceDir);
+    setTabs(r.tabs);
+    setBroken(r.broken);
+  }, [cfg?.resourceDir]);
+  useEffect(() => {
+    if (cfg?.setupDone) reloadTabs();
+  }, [cfg?.setupDone, reloadTabs]);
+
+  const byId = useMemo(() => new Map(tabs.map((t) => [t.manifest.id, t])), [tabs]);
+  if (!cfg) return null;
+  if (!cfg.setupDone) return <FirstRun cfg={cfg} onDone={(c) => update({ ...c, setupDone: true })} />;
+
+  const open = cfg.openTabs.filter((id) => byId.has(id));
+  const active = cfg.activeTab && byId.has(cfg.activeTab) ? cfg.activeTab : null;
+  const openTab = (id: string) => update({ openTabs: open.includes(id) ? open : [...open, id], activeTab: id });
+  const closeTab = (id: string) => {
+    const rest = open.filter((x) => x !== id);
+    update({ openTabs: rest, activeTab: active === id ? (rest[rest.length - 1] ?? null) : active });
   };
-
-  const openSample = async () => {
-    // no fetch(): a hosted page may block fetching data: URLs
-    let blob: Blob;
-    if (sampleUrl.startsWith("data:")) {
-      const [head, b64] = sampleUrl.split(",");
-      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      blob = new Blob([bytes], { type: head.slice(5).split(";")[0] });
-    } else blob = await (await fetch(sampleUrl)).blob();
-    open(new File([blob], "Beispiel – Spaziergang.webm", { type: "video/webm" }));
-  };
-
-  const shot = (x: Project) => ({ video: "", windowStart: x.windowStart, seconds: windowFrames(x) / FPS, megapixels: x.megapixels, marker: x.marker });
-
-  const runEdit = async () => {
-    if (!p) return;
-    const id = p.id;
-    const key = shotKey(p);
-    abort.current = new AbortController();
-    setError(null);
-    try {
-      const r = await engine.editFrame({ file: p.file, shot: shot(p), gpu: settings.gpu, instruction: p.instruction, reference: p.reference?.file, seed: p.seed }, setProgress, abort.current.signal);
-      setProjects((ps) => ps.map((x) => (x.id === id ? { ...x, edited: { ...r, key }, results: {}, view: "frame" } : x)));
-    } catch (e) {
-      if ((e as Error).message !== "Abgebrochen") setError((e as Error).message);
-    } finally {
-      setProgress(null);
-    }
-  };
-
-  const runRender = async () => {
-    if (!p?.edited) return;
-    const id = p.id;
-    const key = shotKey(p);
-    const models: ModelId[] = p.choice === "both" ? ["ripple", "viggle"] : [p.choice];
-    abort.current = new AbortController();
-    setError(null);
-    try {
-      for (const model of models) {
-        const r = await engine.render(
-          {
-            model,
-            file: p.file,
-            shot: shot(p),
-            gpu: settings.gpu,
-            edited: p.edited,
-            seed: p.seed,
-            viggleSeed: p.viggleSeed,
-            fastAttention: settings.fastAttention,
-            viggle: { prompt: vigglePromptOf(p), shortEdge: p.shortEdge },
-          },
-          setProgress,
-          abort.current.signal,
-        );
-        setProjects((ps) => ps.map((x) => (x.id === id ? { ...x, results: { ...x.results, [model]: { ...r, key } }, view: models.length > 1 ? "compare" : model } : x)));
-      }
-    } catch (e) {
-      if ((e as Error).message !== "Abgebrochen") setError((e as Error).message);
-    } finally {
-      setProgress(null);
-    }
-  };
-
-  const views: { id: View; label: string; enabled: boolean }[] = p
-    ? [
-        { id: "original", label: "Original", enabled: true },
-        { id: "frame", label: "Frame", enabled: true },
-        { id: "ripple", label: "Ripple", enabled: !!p.results.ripple },
-        { id: "viggle", label: "Viggle", enabled: !!p.results.viggle },
-        { id: "compare", label: "Vergleich", enabled: !!(p.results.ripple || p.results.viggle) },
-      ]
-    : [];
-
-  const demo = engine.demo;
 
   return (
     <div className="app">
@@ -196,138 +68,112 @@ export function App() {
         <div className="side-head">
           <span className="wordmark">
             <Mark size={18} />
-            ComfGUI<small>.replacer</small>
+            ComfGUI
           </span>
         </div>
         <nav className="side-nav">
-          <button className={`side-item ${!p ? "on" : ""}`} onClick={() => setCurrentId(null)}>
-            <Plus size={17} /> Neues Video
+          <button className={`side-item ${!active ? "on" : ""}`} onClick={() => update({ activeTab: null })}>
+            <Home size={17} /> Start
           </button>
         </nav>
-        <div className="side-label">Projekte</div>
-        <div className="side-list">
-          {projects.length === 0 && <div className="side-empty">Noch keine Videos.</div>}
-          {projects.map((x) => (
-            <button key={x.id} className={`side-item ${x.id === currentId ? "on" : ""}`} onClick={() => setCurrentId(x.id)}>
-              <Film size={16} />
-              <span className="grow">{x.name}</span>
-              <span className="sub">{x.results.ripple || x.results.viggle ? "✓" : x.edited ? "1/2" : ""}</span>
+        <div className="side-label">Tabs</div>
+        <nav className="side-nav">
+          {tabs.map((t) => (
+            <button key={t.manifest.id} className={`side-item ${active === t.manifest.id ? "on" : ""}`} onClick={() => openTab(t.manifest.id)}>
+              <TabIcon name={t.manifest.icon} size={16} />
+              <span className="grow">{t.manifest.name}</span>
+              {open.includes(t.manifest.id) && active !== t.manifest.id && <span className="sub">offen</span>}
             </button>
           ))}
-        </div>
-        <div className="side-foot">
-          <button className="side-item" onClick={() => setSetupOpen(true)}>
-            <span className={`dot ${conn.state === "ok" ? "ok" : conn.state === "off" ? "warn" : ""}`} />
-            <span className="grow">{conn.state === "ok" ? "ComfyUI verbunden" : conn.state === "checking" ? "Verbinde …" : "Demo-Modus"}</span>
+          <button className="side-item" onClick={() => setImportOpen(true)}>
+            <PackagePlus size={16} /> Tab importieren
           </button>
-          <button className="side-item" onClick={() => setSetupOpen(true)}>
-            <Cog size={17} /> Einrichtung &amp; Modelle
+        </nav>
+        {/* the active tab's own list (e.g. the replacer's projects) */}
+        <div className="side-slot" ref={setSlot} />
+        <div className="side-foot">
+          <button className="side-item" onClick={() => setSettingsOpen(true)} title={backend.url}>
+            <span className={`dot ${backend.state === "ok" ? "ok" : backend.state === "error" ? "err" : backend.state === "off" ? "warn" : "busy"}`} />
+            <span className="grow">{backendText(backend)}</span>
+          </button>
+          <button className="side-item" onClick={() => setSettingsOpen(true)}>
+            <Cog size={17} /> Einstellungen
           </button>
         </div>
       </aside>
 
       <main className="workspace">
-        <div className="topbar">
-          <span className="title">{p ? p.name : "Ein Frame ändern – das ganze Video folgt"}</span>
-          <span className="spacer" />
-          {p && (
-            <div className="seg">
-              {views.map((v) => (
-                <button key={v.id} className={p.view === v.id ? "on" : ""} disabled={!v.enabled} onClick={() => update({ view: v.id })}>
-                  {v.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {demo && <span className="pill demo">Demo – ohne GPU</span>}
-        </div>
-
-        {!p ? (
-          <div className="empty">
-            <div
-              className={`drop ${over ? "over" : ""}`}
-              onDragOver={(e) => (e.preventDefault(), setOver(true))}
-              onDragLeave={() => setOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOver(false);
-                if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]);
-              }}
-            >
-              <Mark size={40} />
-              <h1>Video hierher ziehen</h1>
-              <p>Einen Frame lokal mit Qwen Image 2.1 bearbeiten – H3 Ripple oder Viggle Remake übertragen die Änderung auf den ganzen Clip.</p>
-              <div className="row">
-                <button className="btn primary" onClick={() => fileInput.current?.click()} disabled={loading}>
-                  <Upload size={15} /> {loading ? "Lade …" : "Video wählen"}
-                </button>
-                <button className="btn ghost" onClick={openSample} disabled={loading}>
-                  <Clapperboard size={15} /> Beispielvideo
-                </button>
-              </div>
-              <input ref={fileInput} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && open(e.target.files[0])} />
-              <div className="how">
-                <div>
-                  <b>1 · Frame wählen</b>Fenster auf der Timeline schieben, Punkt auf den Frame setzen.
+        {open.length > 0 && (
+          <div className="tabbar" role="tablist">
+            {open.map((id) => {
+              const t = byId.get(id)!;
+              return (
+                <div key={id} role="tab" aria-selected={active === id} className={`tabchip ${active === id ? "on" : ""}`} onClick={() => update({ activeTab: id })}>
+                  <TabIcon name={t.manifest.icon} size={14} />
+                  <span>{t.manifest.name}</span>
+                  <button
+                    className="x"
+                    aria-label={`${t.manifest.name} schließen`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTab(id);
+                    }}
+                  >
+                    <X size={12} />
+                  </button>
                 </div>
-                <div>
-                  <b>2 · Frame bearbeiten</b>Anweisung tippen, optional ein Referenzbild. Erst prüfen, dann weiter.
-                </div>
-                <div>
-                  <b>3 · Video rendern</b>Ripple, Viggle oder beide – und nebeneinander vergleichen.
-                </div>
-              </div>
-              {error && (
-                <div className="error">
-                  <AlertCircle size={15} /> {error}
-                </div>
-              )}
-            </div>
+              );
+            })}
           </div>
-        ) : (
-          <>
-            <div className="stage">
-              <Stage p={p} onPlayhead={setPlayhead} seekTo={seekTo} />
-              <Timeline
-                p={p}
-                playhead={playhead}
-                onChange={(patch) => update({ ...patch, view: p.view === "frame" && !p.edited ? "frame" : p.view === "compare" || p.view === "ripple" || p.view === "viggle" ? "original" : p.view })}
-                onSeek={(f) => {
-                  setPlayhead(f);
-                  setSeekTo(f);
-                  if (p.view !== "original" && p.view !== "frame") update({ view: "original" });
-                }}
-              />
-              <div className="stage-meta">
-                {progress ? (
-                  <div className="progress">
-                    <span className="label">{progress.label}</span>
-                    <span className="bar">
-                      <i style={{ width: `${(progress.value / Math.max(1, progress.max)) * 100}%` }} />
-                    </span>
-                    <button className="icon-btn" onClick={() => abort.current?.abort()} title="Abbrechen">
-                      <Square size={13} fill="currentColor" />
-                    </button>
-                  </div>
-                ) : error ? (
-                  <div className="error">
-                    <AlertCircle size={15} /> {error}
-                  </div>
-                ) : (
-                  <>
-                    <b>{p.megapixels.toString().replace(".", ",")} MP</b> · {(windowFrames(p) / FPS).toFixed(2).replace(".", ",")} s bei 24 fps · Modelle: {settings.gpu === "rtx50" ? "RTX 50" : settings.gpu === "12gb" ? "12 GB" : "16–24 GB"}
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="composer-wrap">
-              <Composer p={p} busy={!!progress} update={update} onEdit={runEdit} onRender={runRender} />
-            </div>
-          </>
         )}
+        <div className="tab-area">
+          {!active && <HomeView tabs={tabs} broken={broken} backend={backend} onOpen={openTab} onImport={() => setImportOpen(true)} onSettings={() => setSettingsOpen(true)} />}
+          {open.map((id) => (
+            <div key={id} className="tab-pane" hidden={active !== id}>
+              <Suspense fallback={null}>
+                <TabHost
+                  ctx={{
+                    tab: byId.get(id)!,
+                    comfy: backend.comfy,
+                    backend: { state: backend.state, info: backend.info },
+                    active: active === id,
+                    sidebar: slot,
+                    theme: cfg.theme,
+                    openSettings: () => setSettingsOpen(true),
+                  }}
+                />
+              </Suspense>
+            </div>
+          ))}
+        </div>
       </main>
 
-      {setupOpen && <Setup settings={settings} conn={conn} demo={demo} onSettings={setSettings} onReconnect={connect} onClose={() => setSetupOpen(false)} />}
+      {settingsOpen && (
+        <SettingsDialog
+          cfg={cfg}
+          backend={backend}
+          onChange={update}
+          onRerunSetup={() => {
+            setSettingsOpen(false);
+            backend.stop();
+            update({ setupDone: false });
+          }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {importOpen && (
+        <ImportDialog
+          cfg={cfg}
+          tabs={tabs}
+          onClose={() => setImportOpen(false)}
+          onInstalled={async (id) => {
+            setImportOpen(false);
+            await reloadTabs();
+            openTab(id);
+          }}
+          onRemoved={reloadTabs}
+        />
+      )}
     </div>
   );
 }
