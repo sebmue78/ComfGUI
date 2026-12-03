@@ -1,9 +1,10 @@
 // What the UI calls. Two implementations: the real one runs the graphs on ComfyUI; the demo one fakes
 // the GPU work in the browser so the app can be clicked through without a backend.
 
-import { Comfy, type Progress } from "./comfy";
+import type { Comfy, Progress } from "../../../../src/comfy/comfy";
+import { requirementsOf } from "../../../../src/shell/tabFormat";
 import { editFrameGraph, rippleGraph, viggleGraph, type Shot } from "./graphs";
-import type { GpuProfile, Names } from "./manifest";
+import { MANIFEST, type GpuProfile, type Names } from "./manifest";
 
 export type ModelId = "ripple" | "viggle";
 
@@ -37,7 +38,7 @@ export class ComfyEngine implements Engine {
   /** Once per GPU profile: stop early with a clear message if nodes or models are missing; learn sub-folder names. */
   private async names(gpu: GpuProfile, needs: (file: string) => boolean): Promise<Names> {
     if (!this.checked.has(gpu)) {
-      const r = await this.comfy.preflight(gpu);
+      const r = await this.comfy.preflight(requirementsOf(MANIFEST, gpu));
       if (r.missingClasses.length) throw new Error(`In ComfyUI fehlen Nodes: ${r.missingClasses.join(", ")} – siehe Einrichtung`);
       const missing = r.missingModels.filter(needs);
       if (missing.length) throw new Error(`In ComfyUI fehlen Modelle: ${missing.join(", ")} – siehe Einrichtung`);
@@ -64,7 +65,7 @@ export class ComfyEngine implements Engine {
     const edited = files.find((f) => f.filename.startsWith("frame_") && !f.filename.includes("original"));
     const original = files.find((f) => f.filename.includes("frame_original"));
     if (!edited) throw new Error("ComfyUI hat kein Bild zurückgegeben");
-    return { url: this.comfy.viewUrl(edited), originalUrl: original && this.comfy.viewUrl(original), handle: edited };
+    return { url: await this.comfy.mediaUrl(edited), originalUrl: original && (await this.comfy.mediaUrl(original)), handle: edited };
   }
 
   async render(i: RenderInput, onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<RenderResult> {
@@ -78,7 +79,7 @@ export class ComfyEngine implements Engine {
     const shotFile = files.find((f) => !f.filename.includes("compare"));
     const compare = files.find((f) => f.filename.includes("compare"));
     if (!shotFile) throw new Error("ComfyUI hat kein Video zurückgegeben");
-    return { url: this.comfy.viewUrl(shotFile), compareUrl: compare && this.comfy.viewUrl(compare) };
+    return { url: await this.comfy.mediaUrl(shotFile), compareUrl: compare && (await this.comfy.mediaUrl(compare)) };
   }
 }
 

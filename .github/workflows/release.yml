@@ -1,0 +1,76 @@
+# Builds a release from a version tag. Only on purpose:
+#   Windows: a new tag v* (pushed, or created on GitHub's release page) builds the installer and publishes the release with docs/releases/<tag>.md as notes.
+#   macOS:   run this workflow by hand with the tag, once it is approved; it adds the .dmg to that release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, e.g. v0.3.0"
+        required: true
+      platform:
+        description: "Platform to add"
+        type: choice
+        options: [macos]
+        default: macos
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npx tauri build --bundles nsis
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="docs/releases/$TAG.md"
+          test -f "$notes" || { echo "Release notes $notes missing"; exit 1; }
+          exe=(src-tauri/target/release/bundle/nsis/*.exe)
+          # the release may already exist when the tag was created from GitHub's release page
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "ComfGUI ${TAG#v}" --notes-file "$notes" --prerelease
+            gh release upload "$TAG" "${exe[@]}" --clobber
+          else
+            gh release create "$TAG" "${exe[@]}" --title "ComfGUI ${TAG#v}" --notes-file "$notes" --prerelease --verify-tag
+          fi
+
+  macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'macos'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npx tauri build --bundles dmg
+      - name: Add to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" src-tauri/target/release/bundle/dmg/*.dmg --clobber
