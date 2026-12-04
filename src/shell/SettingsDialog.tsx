@@ -25,7 +25,9 @@ export function SettingsDialog({ cfg, backend, onChange, onRerunSetup, onClose }
   const [showLog, setShowLog] = useState(false);
   const i = backend.info;
 
-  useEffect(() => logEnd.current?.scrollIntoView({ block: "end" }), [backend.log.length, showLog]);
+  useEffect(() => {
+    logEnd.current?.scrollIntoView({ block: "end" });
+  }, [backend.log.length, showLog]);
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
