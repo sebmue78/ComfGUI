@@ -85,15 +85,48 @@ function h3Shared(o: Common): Graph {
   };
 }
 
-/** Optional: ComfyUI's INT8 "comfy kitchen" attention (experimental, Nvidia/AMD) – AmberNova's file uses it. */
-function attention(g: Graph, from: Link, fast?: boolean): Link {
-  if (!fast) return from;
-  g.attn = { class_type: "ModelAttentionBackend", inputs: { model: from, attention: "comfy kitchen attention" } };
-  return ["attn", 0];
+export type Speed = { fastAttention?: boolean; sparseAttention?: boolean };
+
+/**
+ * Model patches before sampling, in the order NoiraDEVILNodes' INT8 workflow uses:
+ *   1. optional: ComfyUI's INT8 "comfy kitchen" attention (experimental, Nvidia/AMD) – AmberNova's file uses it
+ *   2. always: Zironic's H3 Memory Optimization – same computation in smaller pieces, lower peak VRAM
+ *   3. optional: H3 Sparse Attention – skips part of the video-to-video attention (default 15 % budget with a
+ *      denser start); faster, but can change the result. Text, reference and audio attention stay dense.
+ * H3-Optimizations works with standard LoRA patches (LoraLoaderModelOnly) and pruned checkpoints and passes
+ * through models it does not recognise. NoiraDEVIL's own cache/staging nodes are not used: they require an exact
+ * ComfyUI commit, the unpruned 50-step checkpoint and no LoRAs, none of which fits Ripple or Viggle.
+ */
+function speedUp(g: Graph, from: Link, s: Speed): Link {
+  let m = from;
+  if (s.fastAttention) {
+    g.attn = { class_type: "ModelAttentionBackend", inputs: { model: m, attention: "comfy kitchen attention" } };
+    m = ["attn", 0];
+  }
+  g.h3_memory = {
+    class_type: "H3MemoryOptimization",
+    inputs: {
+      model: m,
+      fused_qkv: "auto",
+      mlp_memory: "auto",
+      chunk_rows: 4096,
+      preserve_precision: true,
+      precision_mode: "Auto",
+      qkv_streaming_mode: "Auto",
+      embedding_memory_mode: "Auto",
+      kitchen_v_memory_mode: "Standard",
+    },
+  };
+  m = ["h3_memory", 0];
+  if (s.sparseAttention) {
+    g.h3_sparse = { class_type: "H3SparseAttention", inputs: { model: m, video_budget: 0.15, denser_early_late_steps: true } };
+    m = ["h3_sparse", 0];
+  }
+  return m;
 }
 
 /** Step 3a: H3 Ripple propagates the edited frame through the window. */
-export function rippleGraph(o: Common & { shot: Shot; edited: string; seed: number; fastAttention?: boolean }): Graph {
+export function rippleGraph(o: Common & Speed & { shot: Shot; edited: string; seed: number }): Graph {
   const g: Graph = {
     clip: clip(o.shot),
     ...h3Shared(o),
@@ -101,7 +134,7 @@ export function rippleGraph(o: Common & { shot: Shot; edited: string; seed: numb
     flex: { class_type: "LoraLoaderModelOnly", inputs: { model: ["base", 0], lora_name: file(o, "ripple_flex_lora"), strength_model: 1 } },
     ripple_lora: { class_type: "LoraLoaderModelOnly", inputs: { model: ["flex", 0], lora_name: file(o, "ripple_lora"), strength_model: 1 } },
   };
-  const model = attention(g, ["ripple_lora", 0], o.fastAttention);
+  const model = speedUp(g, ["ripple_lora", 0], o);
   Object.assign(g, {
     edited: { class_type: "LoadImage", inputs: { image: o.edited } },
     apply: {
@@ -120,7 +153,7 @@ export function rippleGraph(o: Common & { shot: Shot; edited: string; seed: numb
 }
 
 /** Step 3b: Viggle Remake renders the window again with the edited frame pinned as keyframe. */
-export function viggleGraph(o: Common & { shot: Shot; edited: string; seed: number; prompt: string; shortEdge: 480 | 736; fastAttention?: boolean }): Graph {
+export function viggleGraph(o: Common & Speed & { shot: Shot; edited: string; seed: number; prompt: string; shortEdge: 480 | 736 }): Graph {
   const model = pick(o.gpu, "viggle_swap");
   const g: Graph = {
     clip: clip(o.shot),
@@ -134,7 +167,7 @@ export function viggleGraph(o: Common & { shot: Shot; edited: string; seed: numb
     // the window's own size and frame count, so frames and canvas always match what Ripple Clip loaded
     size: { class_type: "GetImageSize", inputs: { image: CLIP_WINDOW } },
   };
-  const m = attention(g, ["keyframe", 0], o.fastAttention);
+  const m = speedUp(g, ["keyframe", 0], o);
   Object.assign(g, {
     edited: { class_type: "LoadImage", inputs: { image: o.edited } },
     cond: {

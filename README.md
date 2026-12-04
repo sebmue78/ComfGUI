@@ -125,6 +125,19 @@ erst danach nach `tabs/`.
 - Nicht übernommen: der Knoten `H3SLAAttention` (Sparse Attention) aus AmberNovas Beschleunigungs-Subgraph – er
   gehört zu keinem der dort genannten Node-Packs und seine Herkunft ist unklar.
 
+### Änderungen in 0.3 (H3 schneller)
+
+- Neues Node-Pack [Zironic/H3-Optimizations](https://github.com/Zironic/H3-Optimizations) (ab 0.4.0, ComfyUI ab 0.40):
+  **H3 Memory Optimization** ist in Ripple und Viggle immer aktiv (gleiche Rechnung, weniger VRAM).
+- Optional in der Einrichtung: **Sparse Attention** (15 % Video-Attention, dichter Start) – schneller, kann das
+  Ergebnis leicht verändern. Text-, Referenz- und Audio-Attention bleiben vollständig.
+- Geprüft und nicht übernommen: die eigenen Knoten von
+  [NoiraDEVILNodes](https://github.com/NoiraDEVIL/NoiraDEVILNodes). Ihr Cache verlangt einen byte-genauen
+  ComfyUI-Commit (sonst Abbruch), den ungeprunten 50-Schritt-Checkpoint und keine LoRAs. Ripple und Viggle nutzen
+  geprunte int8-Modelle mit LoRAs und 6 Schritten – dort greift er nicht. Die Beschleunigung, die NoiraDEVIL von
+  H3-Optimizations übernimmt, ist eingebaut.
+- H3-Optimizations hat im Repository keine Lizenzdatei; die App zeigt das so an.
+
 ## Lizenz
 
 AGPL-3.0 (wie Kokon Modal). ComfyUI (GPL-3.0), Modelle und Custom Nodes haben eigene Lizenzen – die App zeigt sie
