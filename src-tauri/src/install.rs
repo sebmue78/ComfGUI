@@ -93,7 +93,7 @@ fn latest_tag(log: &dyn Fn(String)) -> Result<String, String> {
         if let Some((_, t)) = best {
             return Ok(t);
         }
-        log("git ls-remote ohne Ergebnis, frage GitHub".into());
+        log("git ls-remote returned nothing, asking GitHub".into());
     }
     let client = reqwest::blocking::Client::builder().user_agent("ComfGUI").build().map_err(|e| e.to_string())?;
     let v: serde_json::Value = client
@@ -101,8 +101,8 @@ fn latest_tag(log: &dyn Fn(String)) -> Result<String, String> {
         .send()
         .and_then(|r| r.error_for_status())
         .and_then(|r| r.json())
-        .map_err(|e| format!("Neueste ComfyUI-Version nicht abrufbar: {e}"))?;
-    v["tag_name"].as_str().map(str::to_string).ok_or_else(|| "GitHub nennt keine ComfyUI-Version".into())
+        .map_err(|e| format!("Cannot fetch the latest ComfyUI version: {e}"))?;
+    v["tag_name"].as_str().map(str::to_string).ok_or_else(|| "GitHub names no ComfyUI version".into())
 }
 
 /// uv's release archive for this computer, from GitHub. Only the uv/uvx binaries are kept.
@@ -116,7 +116,7 @@ fn download_uv(dest: &Path, log: &dyn Fn(String)) -> Result<(), String> {
         _ => "x86_64-unknown-linux-gnu.tar.gz",
     };
     let url = format!("https://github.com/astral-sh/uv/releases/latest/download/uv-{target}");
-    log(format!("Lade {url}"));
+    log(format!("Downloading {url}"));
     let bytes = get_bytes(&url)?;
     fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let keep = |name: &str| matches!(name, "uv" | "uvx" | "uv.exe" | "uvx.exe" | "uvw.exe");
@@ -164,7 +164,7 @@ fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
 /// Without git: the release as ZIP, unpacked without its top folder.
 fn download_zip(tag: &str, dest: &Path, log: &dyn Fn(String)) -> Result<(), String> {
     let url = format!("https://codeload.github.com/comfyanonymous/ComfyUI/zip/refs/tags/{tag}");
-    log(format!("Lade {url}"));
+    log(format!("Downloading {url}"));
     let bytes = get_bytes(&url)?;
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("ZIP defekt: {e}"))?;
     for i in 0..zip.len() {
@@ -193,30 +193,30 @@ fn download_zip(tag: &str, dest: &Path, log: &dyn Fn(String)) -> Result<(), Stri
 pub fn install(res: &Path, torch: &str, inst: &Installer, step: &dyn Fn(u32, &str), log: Arc<dyn Fn(String) + Send + Sync>) -> Result<String, String> {
     let p = Paths::new(res);
     let cancelled = || inst.cancelled.load(Ordering::SeqCst);
-    let check = || if cancelled() { Err("Abgebrochen".to_string()) } else { Ok(()) };
+    let check = || if cancelled() { Err("Cancelled".to_string()) } else { Ok(()) };
     resources::resources_init(res.to_string_lossy().to_string())?;
 
     // 1 · uv
-    step(1, "uv installieren");
+    step(1, "Installing uv");
     if p.uv.exists() {
-        log(format!("uv ist schon da: {}", p.uv.display()));
+        log(format!("uv is already there: {}", p.uv.display()));
     } else {
         download_uv(&p.uv_dir, &*log)?;
         if !p.uv.exists() {
-            return Err(format!("uv wurde nicht nach {} installiert.", p.uv_dir.display()));
+            return Err(format!("uv was not installed to {}.", p.uv_dir.display()));
         }
     }
     check()?;
 
     // 2 · ComfyUI
-    step(2, "ComfyUI laden");
+    step(2, "Downloading ComfyUI");
     let tag = if p.comfy.join("main.py").exists() {
         let v = resources::comfy_version(&p.comfy).map(|v| format!("v{v}")).unwrap_or_else(|| "vorhanden".into());
-        log(format!("ComfyUI ist schon da ({v})"));
+        log(format!("ComfyUI is already there ({v})"));
         v
     } else {
         let tag = latest_tag(&*log)?;
-        log(format!("Aktuelles Release: {tag}"));
+        log(format!("Latest release: {tag}"));
         let tmp = res.join("comfyui.download");
         let _ = fs::remove_dir_all(&tmp);
         if proc::available("git") {
@@ -224,21 +224,21 @@ pub fn install(res: &Path, torch: &str, inst: &Installer, step: &dyn Fn(u32, &st
             c.args(["clone", "--depth", "1", "--branch", &tag, COMFY_REPO]).arg(&tmp).env("GIT_TERMINAL_PROMPT", "0");
             run_logged(&mut c, log.clone(), &inst.current)?;
         } else {
-            log("Git nicht gefunden – lade das Release als ZIP (Updates kommen später per Download).".into());
+            log("Git not found – downloading the release as a ZIP (updates will come as downloads later).".into());
             fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
             download_zip(&tag, &tmp, &*log)?;
         }
         check()?;
         let _ = fs::remove_dir_all(&p.comfy);
-        fs::rename(&tmp, &p.comfy).map_err(|e| format!("ComfyUI-Ordner lässt sich nicht anlegen: {e}"))?;
+        fs::rename(&tmp, &p.comfy).map_err(|e| format!("The ComfyUI folder cannot be created: {e}"))?;
         tag
     };
     check()?;
 
     // 3 · Python
-    step(3, &format!("Python {PYTHON_VERSION} einrichten"));
+    step(3, &format!("Setting up Python {PYTHON_VERSION}"));
     if proc::venv_python(&p.venv).exists() {
-        log("Python-Umgebung ist schon da".into());
+        log("The Python environment is already there".into());
     } else {
         let mut c = p.uv();
         c.args(["venv", "--seed", "--python", PYTHON_VERSION]).arg(&p.venv);
@@ -248,7 +248,7 @@ pub fn install(res: &Path, torch: &str, inst: &Installer, step: &dyn Fn(u32, &st
     let py = proc::venv_python(&p.venv);
 
     // 4 · PyTorch
-    step(4, "PyTorch installieren (der größte Download)");
+    step(4, "Installing PyTorch (the largest download)");
     let mut c = p.uv();
     c.args(["pip", "install", "--python"]).arg(&py).args(["torch", "torchvision", "torchaudio"]);
     if let Some(index) = torch_index(torch) {
@@ -258,13 +258,13 @@ pub fn install(res: &Path, torch: &str, inst: &Installer, step: &dyn Fn(u32, &st
     check()?;
 
     // 5 · ComfyUI's own requirements (torch is already satisfied and stays as installed)
-    step(5, "Abhängigkeiten von ComfyUI installieren");
+    step(5, "Installing ComfyUI's dependencies");
     let mut c = p.uv();
     c.args(["pip", "install", "--python"]).arg(&py).arg("-r").arg(p.comfy.join("requirements.txt"));
     run_logged(&mut c, log.clone(), &inst.current)?;
     check()?;
 
-    step(6, "Abschließen");
+    step(6, "Finishing");
     resources::write_manifest(
         res,
         json!({
@@ -273,7 +273,7 @@ pub fn install(res: &Path, torch: &str, inst: &Installer, step: &dyn Fn(u32, &st
             "torch": torch,
         }),
     )?;
-    log(format!("Fertig: ComfyUI {tag} in {}", p.comfy.display()));
+    log(format!("Done: ComfyUI {tag} in {}", p.comfy.display()));
     Ok(tag)
 }
 
@@ -281,7 +281,7 @@ pub fn install(res: &Path, torch: &str, inst: &Installer, step: &dyn Fn(u32, &st
 pub async fn install_comfy(app: AppHandle, state: State<'_, Arc<Installer>>, resource_dir: String, torch: String) -> Result<String, String> {
     let inst = state.inner().clone();
     if inst.running.swap(true, Ordering::SeqCst) {
-        return Err("Eine Installation läuft schon.".into());
+        return Err("An installation is already running.".into());
     }
     inst.cancelled.store(false, Ordering::SeqCst);
     let i2 = inst.clone();

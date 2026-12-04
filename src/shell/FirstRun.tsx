@@ -48,33 +48,33 @@ export function FirstRun({ cfg, onDone }: { cfg: AppConfig; onDone: (c: Partial<
         <div className="fr-head">
           <Mark size={30} />
           <div>
-            <h1>ComfGUI einrichten</h1>
-            <p>Einmalig: wo die Daten liegen und welches ComfyUI die Tabs benutzen.</p>
+            <h1>Set up ComfGUI</h1>
+            <p>Once: where the data lives and which ComfyUI the tabs use.</p>
           </div>
         </div>
 
         {step === "folder" && (
           <section>
-            <h3>1 · Ressourcen-Ordner</h3>
+            <h3>1 · Resource folder</h3>
             <p className="lead">
-              Hier liegen ComfyUI, die Python-Umgebung, Custom Nodes, Modelle und importierte Tabs. Andere Apps können denselben Ordner benutzen. Modelle brauchen viel Platz – am
-              besten ein Laufwerk mit einigen hundert GB frei.
+              This folder holds ComfyUI, the Python environment, custom nodes, models and imported tabs. Other apps can use the same folder. Models need a lot of
+              space – ideally a drive with a few hundred GB free.
             </p>
             <div className="conn">
               <input className="field" value={dir} onChange={(e) => setDir(e.target.value)} />
-              <button className="btn ghost small" onClick={async () => setDir((await host.pickFolder("Ressourcen-Ordner wählen", dir || undefined)) ?? dir)}>
-                <FolderOpen size={14} /> Wählen
+              <button className="btn ghost small" onClick={async () => setDir((await host.pickFolder("Choose the resource folder", dir || undefined)) ?? dir)}>
+                <FolderOpen size={14} /> Choose
               </button>
             </div>
             {existing?.comfyui && (
               <div className="status-line">
-                <Check size={14} color="var(--ok)" /> In diesem Ordner ist schon ein ComfyUI installiert{existing.version ? ` (${existing.version})` : ""}. Es wird weiterverwendet.
+                <Check size={14} color="var(--ok)" /> A ComfyUI is already installed in this folder{existing.version ? ` (${existing.version})` : ""}. It will be used.
               </div>
             )}
             <Footer error={error}>
               <span />
               <button className="btn primary" disabled={!dir} onClick={next}>
-                Weiter <ArrowRight size={15} />
+                Continue <ArrowRight size={15} />
               </button>
             </Footer>
           </section>
@@ -86,23 +86,23 @@ export function FirstRun({ cfg, onDone }: { cfg: AppConfig; onDone: (c: Partial<
             <div className="choices">
               <button className="choice" onClick={() => (existing?.comfyui ? finish({ ...b, kind: "managed" }) : setStep("install"))}>
                 <Download size={20} />
-                <b>{existing?.comfyui ? "ComfyUI aus dem Ressourcen-Ordner" : "ComfyUI installieren"}</b>
-                <span>{existing?.comfyui ? "Ist schon da – die App startet es selbst." : "Die App lädt ComfyUI, Python und PyTorch in den Ressourcen-Ordner und startet es selbst."}</span>
+                <b>{existing?.comfyui ? "ComfyUI from the resource folder" : "Install ComfyUI"}</b>
+                <span>{existing?.comfyui ? "Already there – the app starts it itself." : "The app downloads ComfyUI, Python and PyTorch into the resource folder and starts it itself."}</span>
               </button>
               <button className="choice" onClick={() => setStep("local")}>
                 <HardDrive size={20} />
-                <b>Vorhandenes ComfyUI</b>
-                <span>Ein ComfyUI, das schon auf diesem Rechner installiert ist. Die App startet es mit seinem eigenen Python.</span>
+                <b>Existing ComfyUI</b>
+                <span>A ComfyUI that is already installed on this computer. The app starts it with its own Python.</span>
               </button>
               <button className="choice" onClick={() => setStep("remote")}>
                 <Globe size={20} />
-                <b>Anderer Rechner</b>
-                <span>Ein ComfyUI im Netz, zum Beispiel ein Rechner mit großer NVIDIA-Karte. Nur die Adresse angeben.</span>
+                <b>Another computer</b>
+                <span>A ComfyUI on the network, for example a computer with a big NVIDIA card. Just enter its address.</span>
               </button>
             </div>
             <Footer>
               <button className="btn ghost" onClick={() => setStep("folder")}>
-                <ArrowLeft size={15} /> Zurück
+                <ArrowLeft size={15} /> Back
               </button>
             </Footer>
           </section>
@@ -112,7 +112,7 @@ export function FirstRun({ cfg, onDone }: { cfg: AppConfig; onDone: (c: Partial<
 
         {step === "local" && (
           <section>
-            <h3>2 · Vorhandenes ComfyUI</h3>
+            <h3>2 · Existing ComfyUI</h3>
             <LocalComfyPicker value={{ ...b, kind: "local" }} onChange={setB} />
             <div className="fields">
               <label>
@@ -120,19 +120,19 @@ export function FirstRun({ cfg, onDone }: { cfg: AppConfig; onDone: (c: Partial<
                 <input className="field" type="number" value={b.port} onChange={(e) => setB({ ...b, port: Number(e.target.value) || 8188 })} />
               </label>
               <label>
-                Weitere Argumente
+                Extra arguments
                 <input className="field" value={b.extraArgs} onChange={(e) => setB({ ...b, extraArgs: e.target.value })} placeholder="optional" />
               </label>
             </div>
             <div className="status-line">
-              Die Modelle bleiben, wo sie sind. Die App startet dieses ComfyUI mit <code>--enable-cors-header</code> auf Port {b.port}.
+              The models stay where they are. The app starts this ComfyUI with <code>--enable-cors-header</code> on port {b.port}.
             </div>
             <Footer>
               <button className="btn ghost" onClick={() => setStep("kind")}>
-                <ArrowLeft size={15} /> Zurück
+                <ArrowLeft size={15} /> Back
               </button>
               <button className="btn primary" disabled={!b.comfyDir} onClick={() => finish({ ...b, kind: "local" })}>
-                Fertig <Check size={15} />
+                Done <Check size={15} />
               </button>
             </Footer>
           </section>
@@ -161,34 +161,34 @@ function Remote({ b, setB, onBack, onDone }: { b: BackendConfig; setB: (b: Backe
   const [test, setTest] = useState<SystemInfo | "busy" | null>(null);
   return (
     <section>
-      <h3>2 · ComfyUI auf einem anderen Rechner</h3>
+      <h3>2 · ComfyUI on another computer</h3>
       <div className="conn">
         <input className="field" value={b.url} onChange={(e) => (setB({ ...b, url: e.target.value }), setTest(null))} placeholder="http://192.168.1.20:8188" />
         <button className="btn ghost small" disabled={test === "busy"} onClick={async () => (setTest("busy"), setTest(await new Comfy(b.url).ping()))}>
-          {test === "busy" ? <Loader2 size={14} className="spin" /> : <Plug size={14} />} Testen
+          {test === "busy" ? <Loader2 size={14} className="spin" /> : <Plug size={14} />} Test
         </button>
       </div>
       <div className="status-line">
         {test && test !== "busy" ? (
           test.ok ? (
             <>
-              <Check size={14} color="var(--ok)" /> Erreichbar · {[test.gpu, test.vramGb && `${test.vramGb} GB VRAM`, test.version && `ComfyUI ${test.version}`].filter(Boolean).join(" · ")}
+              <Check size={14} color="var(--ok)" /> Reachable · {[test.gpu, test.vramGb && `${test.vramGb} GB VRAM`, test.version && `ComfyUI ${test.version}`].filter(Boolean).join(" · ")}
             </>
           ) : (
             <>
-              <X size={14} color="var(--warn)" /> Nicht erreichbar. Läuft ComfyUI dort mit <code>--listen</code>, und ist der Port in der Firewall offen?
+              <X size={14} color="var(--warn)" /> Not reachable. Is ComfyUI running there with <code>--listen</code>, and is the port open in the firewall?
             </>
           )
         ) : (
-          <>Auf dem anderen Rechner ComfyUI mit <code>--listen</code> starten. Später lässt sich die Adresse in den Einstellungen ändern.</>
+          <>Start ComfyUI on the other computer with <code>--listen</code>. You can change the address later in Settings.</>
         )}
       </div>
       <Footer>
         <button className="btn ghost" onClick={onBack}>
-          <ArrowLeft size={15} /> Zurück
+          <ArrowLeft size={15} /> Back
         </button>
         <button className="btn primary" disabled={!/^https?:\/\/.+/.test(b.url)} onClick={onDone}>
-          Fertig <Check size={15} />
+          Done <Check size={15} />
         </button>
       </Footer>
     </section>
@@ -230,41 +230,41 @@ function Install({ dir, onBack, onDone }: { dir: string; onBack: () => void; onD
 
   return (
     <section>
-      <h3>2 · ComfyUI installieren</h3>
+      <h3>2 · Install ComfyUI</h3>
       {state === "idle" && (
         <>
           <ul className="plan">
             <li>
-              <b>uv</b> – verwaltet Python und Pakete, liegt danach in <code>python/uv</code>
+              <b>uv</b> – manages Python and packages, ends up in <code>python/uv</code>
             </li>
             <li>
-              <b>ComfyUI</b> – aktuelles Release als Git-Checkout in <code>comfyui/</code> (ohne Git: als ZIP)
+              <b>ComfyUI</b> – latest release as a Git checkout in <code>comfyui/</code> (without Git: as a ZIP)
             </li>
             <li>
-              <b>Python 3.13</b> und <b>PyTorch</b> in <code>python/venv</code>
+              <b>Python 3.13</b> and <b>PyTorch</b> in <code>python/venv</code>
             </li>
           </ul>
           <div className="seg" style={{ alignSelf: "flex-start" }}>
             {(host.platform === "macos" ? (["mps", "cpu"] as Torch[]) : (["cuda", "cpu"] as Torch[])).map((t) => (
               <button key={t} className={torch === t ? "on" : ""} onClick={() => setTorch(t)}>
-                {t === "cuda" ? "NVIDIA (CUDA 13.0)" : t === "mps" ? "Apple Silicon (MPS)" : "Nur CPU"}
+                {t === "cuda" ? "NVIDIA (CUDA 13.0)" : t === "mps" ? "Apple Silicon (MPS)" : "CPU only"}
               </button>
             ))}
           </div>
           <div className="status-line">
-            {torch === "cuda" ? "Download etwa 4 GB. Braucht einen aktuellen NVIDIA-Treiber." : torch === "mps" ? "Download etwa 1 GB." : "Langsam – nur zum Ausprobieren."} Dauert je nach Leitung 5–20 Minuten.
+            {torch === "cuda" ? "About 4 GB download. Needs a current NVIDIA driver." : torch === "mps" ? "About 1 GB download." : "Slow – only for trying things out."} Takes 5–20 minutes depending on your connection.
           </div>
         </>
       )}
       {state !== "idle" && (
         <>
           <div className="progress" style={{ maxWidth: "none" }}>
-            <span className="label">{state === "done" ? "Fertig" : cur ? `${cur.index}/${cur.total} · ${cur.label}` : "Starte …"}</span>
+            <span className="label">{state === "done" ? "Done" : cur ? `${cur.index}/${cur.total} · ${cur.label}` : "Starting …"}</span>
             <span className="bar">
               <i style={{ width: `${state === "done" ? 100 : cur ? ((cur.index - 1) / cur.total) * 100 : 2}%` }} />
             </span>
             {state === "running" && (
-              <button className="icon-btn" title="Abbrechen" onClick={() => host.invoke("install_cancel")}>
+              <button className="icon-btn" title="Cancel" onClick={() => host.invoke("install_cancel")}>
                 <X size={14} />
               </button>
             )}
@@ -277,15 +277,15 @@ function Install({ dir, onBack, onDone }: { dir: string; onBack: () => void; onD
       )}
       <Footer error={error}>
         <button className="btn ghost" disabled={state === "running"} onClick={onBack}>
-          <ArrowLeft size={15} /> Zurück
+          <ArrowLeft size={15} /> Back
         </button>
         {state === "done" ? (
           <button className="btn primary" onClick={onDone}>
-            ComfyUI starten <ArrowRight size={15} />
+            Start ComfyUI <ArrowRight size={15} />
           </button>
         ) : (
           <button className="btn primary" disabled={state === "running"} onClick={run}>
-            {state === "running" ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {state === "error" ? "Erneut versuchen" : "Installieren"}
+            {state === "running" ? <Loader2 size={15} className="spin" /> : <Download size={15} />} {state === "error" ? "Try again" : "Install"}
           </button>
         )}
       </Footer>

@@ -17,8 +17,8 @@ export function TabHost({ ctx }: { ctx: TabContext }) {
         <Puzzle size={36} />
         <h1>{ctx.tab.manifest.name}</h1>
         <p>
-          Dieser Tab bringt eine eigene Oberfläche mit ({ui}). Solche Tabs kann diese Version noch nicht von außen laden – eingebaute Spezial-Tabs wie der Replacer
-          funktionieren schon.
+          This tab brings its own interface ({ui}). This version cannot load such tabs from outside yet – built-in special tabs like
+          the Replacer already work.
         </p>
       </div>
     </div>

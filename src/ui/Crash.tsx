@@ -7,21 +7,21 @@ function CrashView({ error, onReset }: { error: string; onReset?: () => void }) 
   return (
     <div className="firstrun">
       <div className="fr-card crash">
-        <h1>Da ist etwas schiefgegangen</h1>
-        <p className="lead">Die Oberfläche ist auf einen Fehler gestoßen. Bitte den Text unten kopieren und melden.</p>
+        <h1>Something went wrong</h1>
+        <p className="lead">The interface ran into an error. Please copy the text below and report it.</p>
         <pre className="log">{error}</pre>
         <div className="fr-foot">
           <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(error)}>
-            Text kopieren
+            Copy text
           </button>
           <span className="spacer" />
           {onReset && (
             <button className="btn ghost" onClick={onReset}>
-              Weiter versuchen
+              Try to continue
             </button>
           )}
           <button className="btn primary" onClick={() => location.reload()}>
-            Neu laden
+            Reload
           </button>
         </div>
       </div>
@@ -61,8 +61,8 @@ export function ErrorBanner() {
   if (!msg) return null;
   return (
     <div className="crash-banner" role="alert" title={msg}>
-      <span>Fehler: {msg.split("\n")[0]}</span>
-      <button onClick={() => navigator.clipboard?.writeText(msg)}>Kopieren</button>
+      <span>Error: {msg.split("\n")[0]}</span>
+      <button onClick={() => navigator.clipboard?.writeText(msg)}>Copy</button>
       <button onClick={() => setMsg(null)}>×</button>
     </div>
   );

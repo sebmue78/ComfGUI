@@ -43,7 +43,7 @@ export function useBackend(cfg: AppConfig | null): Backend {
       host.listen<number | null>("comfy-exit", (code) => {
         setRunning(false);
         setState((s) => (s === "ok" || s === "starting" ? "error" : s));
-        setError(code === 0 ? "ComfyUI wurde beendet." : `ComfyUI wurde beendet (Code ${code ?? "?"}). Details im Protokoll.`);
+        setError(code === 0 ? "ComfyUI has stopped." : `ComfyUI has stopped (code ${code ?? "?"}). Details in the log.`);
       }),
     ];
     return () => offs.forEach((p) => p.then((off) => off()));
@@ -127,17 +127,17 @@ export function useBackend(cfg: AppConfig | null): Backend {
 }
 
 export function backendText(be: Backend): string {
-  if (FORCE_DEMO) return "Demo-Modus";
+  if (FORCE_DEMO) return "Demo mode";
   switch (be.state) {
     case "ok":
-      return "ComfyUI verbunden";
+      return "ComfyUI connected";
     case "starting":
-      return "ComfyUI startet …";
+      return "ComfyUI is starting …";
     case "checking":
-      return "Verbinde …";
+      return "Connecting …";
     case "error":
-      return "ComfyUI-Fehler";
+      return "ComfyUI error";
     default:
-      return "Nicht verbunden";
+      return "Not connected";
   }
 }

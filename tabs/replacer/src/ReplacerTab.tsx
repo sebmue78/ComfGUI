@@ -34,7 +34,7 @@ async function readVideo(file: File): Promise<{ duration: number; thumbs: string
   const v = document.createElement("video");
   v.muted = true;
   v.src = URL.createObjectURL(file);
-  await new Promise<void>((res, rej) => ((v.onloadedmetadata = () => res()), (v.onerror = () => rej(new Error("Video lässt sich nicht lesen")))));
+  await new Promise<void>((res, rej) => ((v.onloadedmetadata = () => res()), (v.onerror = () => rej(new Error("The video cannot be read")))));
   const duration = v.duration;
   URL.revokeObjectURL(v.src);
   const n = 14;
@@ -74,12 +74,12 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
   );
 
   const open = async (file: File) => {
-    if (!file.type.startsWith("video/")) return setError("Bitte eine Videodatei wählen (mp4, mov, webm).");
+    if (!file.type.startsWith("video/")) return setError("Please choose a video file (mp4, mov, webm).");
     setError(null);
     setLoading(true);
     try {
       const { duration, thumbs } = await readVideo(file);
-      // 124 frames (5,17 s): long enough for Viggle (≥ 90) and safe for int8 at 736p on 24 GB
+      // 124 frames (5.17 s): long enough for Viggle (≥ 90) and safe for int8 at 736p on 24 GB
       const seconds = Math.min(124 / FPS, duration);
       const proj: Project = clamp({
         id: crypto.randomUUID(),
@@ -121,7 +121,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       blob = new Blob([bytes], { type: head.slice(5).split(";")[0] });
     } else blob = await (await fetch(sampleUrl)).blob();
-    open(new File([blob], "Beispiel – Spaziergang.webm", { type: "video/webm" }));
+    open(new File([blob], "Sample – walk.webm", { type: "video/webm" }));
   };
 
   const shot = (x: Project) => ({ video: "", windowStart: x.windowStart, seconds: windowFrames(x) / FPS, megapixels: x.megapixels, marker: x.marker });
@@ -136,7 +136,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
       const r = await engine.editFrame({ file: p.file, shot: shot(p), gpu: settings.gpu, instruction: p.instruction, reference: p.reference?.file, seed: p.seed }, setProgress, abort.current.signal);
       setProjects((ps) => ps.map((x) => (x.id === id ? { ...x, edited: { ...r, key }, results: {}, view: "frame" } : x)));
     } catch (e) {
-      if ((e as Error).message !== "Abgebrochen") setError((e as Error).message);
+      if ((e as Error).message !== "Cancelled") setError((e as Error).message);
     } finally {
       setProgress(null);
     }
@@ -169,7 +169,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
         setProjects((ps) => ps.map((x) => (x.id === id ? { ...x, results: { ...x.results, [model]: { ...r, key } }, view: models.length > 1 ? "compare" : model } : x)));
       }
     } catch (e) {
-      if ((e as Error).message !== "Abgebrochen") setError((e as Error).message);
+      if ((e as Error).message !== "Cancelled") setError((e as Error).message);
     } finally {
       setProgress(null);
     }
@@ -181,7 +181,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
         { id: "frame", label: "Frame", enabled: true },
         { id: "ripple", label: "Ripple", enabled: !!p.results.ripple },
         { id: "viggle", label: "Viggle", enabled: !!p.results.viggle },
-        { id: "compare", label: "Vergleich", enabled: !!(p.results.ripple || p.results.viggle) },
+        { id: "compare", label: "Compare", enabled: !!(p.results.ripple || p.results.viggle) },
       ]
     : [];
 
@@ -196,11 +196,11 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
             <div className="side-label">Replacer</div>
             <nav className="side-nav">
               <button className={`side-item ${!p ? "on" : ""}`} onClick={() => setCurrentId(null)}>
-                <Plus size={17} /> Neues Video
+                <Plus size={17} /> New video
               </button>
             </nav>
             <div className="side-list">
-          {projects.length === 0 && <div className="side-empty">Noch keine Videos.</div>}
+          {projects.length === 0 && <div className="side-empty">No videos yet.</div>}
           {projects.map((x) => (
             <button key={x.id} className={`side-item ${x.id === currentId ? "on" : ""}`} onClick={() => setCurrentId(x.id)}>
               <Film size={16} />
@@ -209,7 +209,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
             </button>
           ))}
               <button className="side-item" onClick={() => setSetupOpen(true)}>
-                <SlidersHorizontal size={16} /> Modelle &amp; Nodes
+                <SlidersHorizontal size={16} /> Models &amp; nodes
               </button>
             </div>
           </>,
@@ -218,7 +218,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
 
       <main className="workspace">
         <div className="topbar">
-          <span className="title">{p ? p.name : "Ein Frame ändern – das ganze Video folgt"}</span>
+          <span className="title">{p ? p.name : "Change one frame – the whole video follows"}</span>
           <span className="spacer" />
           {p && (
             <div className="seg">
@@ -229,7 +229,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
               ))}
             </div>
           )}
-          {demo && <span className="pill demo">Demo – ohne GPU</span>}
+          {demo && <span className="pill demo">Demo – no GPU</span>}
         </div>
 
         {!p ? (
@@ -245,28 +245,33 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
               }}
             >
               <Mark size={40} />
-              <h1>Video hierher ziehen</h1>
-              <p>Einen Frame lokal mit Qwen Image 2.1 bearbeiten – H3 Ripple oder Viggle Remake übertragen die Änderung auf den ganzen Clip.</p>
+              <h1>Drop a video here</h1>
+              <p>Edit one frame with Qwen Image 2.1 – H3 Ripple or Viggle Remake carry the change through the whole clip.</p>
               <div className="row">
                 <button className="btn primary" onClick={() => fileInput.current?.click()} disabled={loading}>
-                  <Upload size={15} /> {loading ? "Lade …" : "Video wählen"}
+                  <Upload size={15} /> {loading ? "Loading …" : "Choose video"}
                 </button>
                 <button className="btn ghost" onClick={openSample} disabled={loading}>
-                  <Clapperboard size={15} /> Beispielvideo
+                  <Clapperboard size={15} /> Sample video
                 </button>
               </div>
               <input ref={fileInput} type="file" accept="video/*" hidden onChange={(e) => e.target.files?.[0] && open(e.target.files[0])} />
               <div className="how">
                 <div>
-                  <b>1 · Frame wählen</b>Fenster auf der Timeline schieben, Punkt auf den Frame setzen.
+                  <b>1 · Pick a frame</b>Move the window on the timeline, put the dot on the frame.
                 </div>
                 <div>
-                  <b>2 · Frame bearbeiten</b>Anweisung tippen, optional ein Referenzbild. Erst prüfen, dann weiter.
+                  <b>2 · Edit the frame</b>Type an instruction, optionally add a reference image. Check it, then go on.
                 </div>
                 <div>
-                  <b>3 · Video rendern</b>Ripple, Viggle oder beide – und nebeneinander vergleichen.
+                  <b>3 · Render the video</b>Ripple, Viggle or both – and compare them side by side.
                 </div>
               </div>
+              {ctx.openGuide && (
+                <button className="linkish" onClick={ctx.openGuide}>
+                  Read the full guide
+                </button>
+              )}
               {error && (
                 <div className="error">
                   <AlertCircle size={15} /> {error}
@@ -295,7 +300,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
                     <span className="bar">
                       <i style={{ width: `${(progress.value / Math.max(1, progress.max)) * 100}%` }} />
                     </span>
-                    <button className="icon-btn" onClick={() => abort.current?.abort()} title="Abbrechen">
+                    <button className="icon-btn" onClick={() => abort.current?.abort()} title="Cancel">
                       <Square size={13} fill="currentColor" />
                     </button>
                   </div>
@@ -305,7 +310,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
                   </div>
                 ) : (
                   <>
-                    <b>{p.megapixels.toString().replace(".", ",")} MP</b> · {(windowFrames(p) / FPS).toFixed(2).replace(".", ",")} s bei 24 fps · Modelle: {settings.gpu === "rtx50" ? "RTX 50" : settings.gpu === "12gb" ? "12 GB" : "16–24 GB"}
+                    <b>{p.megapixels} MP</b> · {(windowFrames(p) / FPS).toFixed(2)} s at 24 fps · models: {settings.gpu === "rtx50" ? "RTX 50" : settings.gpu === "12gb" ? "12 GB" : "16–24 GB"}
                   </>
                 )}
               </div>

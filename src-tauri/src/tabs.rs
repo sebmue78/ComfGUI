@@ -44,8 +44,8 @@ fn list_files(root: &Path) -> Vec<String> {
 }
 
 fn read_manifest(dir: &Path) -> Result<Value, String> {
-    let s = fs::read_to_string(dir.join("tab.json")).map_err(|_| "Im Ordner liegt keine tab.json.".to_string())?;
-    serde_json::from_str(&s).map_err(|e| format!("tab.json ist kein gültiges JSON: {e}"))
+    let s = fs::read_to_string(dir.join("tab.json")).map_err(|_| "There is no tab.json in the folder.".to_string())?;
+    serde_json::from_str(&s).map_err(|e| format!("tab.json is not valid JSON: {e}"))
 }
 
 #[derive(Serialize)]
@@ -108,12 +108,12 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 #[tauri::command]
 pub fn tab_install(src: String, resource_dir: String, id: String) -> Result<String, String> {
     if !valid_id(&id) {
-        return Err(format!("Ungültige Tab-ID: {id}"));
+        return Err(format!("Invalid tab ID: {id}"));
     }
-    let src = PathBuf::from(src).canonicalize().map_err(|e| format!("Ordner nicht lesbar: {e}"))?;
+    let src = PathBuf::from(src).canonicalize().map_err(|e| format!("Folder cannot be read: {e}"))?;
     let m = read_manifest(&src)?;
     if m.get("id").and_then(Value::as_str) != Some(id.as_str()) {
-        return Err("Die ID in tab.json hat sich geändert – bitte neu wählen.".into());
+        return Err("The ID in tab.json has changed – please choose the folder again.".into());
     }
     let tabs = PathBuf::from(resource_dir).join("tabs");
     fs::create_dir_all(&tabs).map_err(|e| e.to_string())?;
@@ -123,7 +123,7 @@ pub fn tab_install(src: String, resource_dir: String, id: String) -> Result<Stri
             return Ok(d.to_string_lossy().to_string()); // picked the installed folder itself
         }
         if src.starts_with(&d) || d.starts_with(&src) {
-            return Err("Quelle und Ziel überschneiden sich.".into());
+            return Err("Source and destination overlap.".into());
         }
     }
     // copy next to it first, so a failed copy never leaves a broken tab behind
@@ -134,7 +134,7 @@ pub fn tab_install(src: String, resource_dir: String, id: String) -> Result<Stri
         format!("Kopieren fehlgeschlagen: {e}")
     })?;
     if dest.exists() {
-        fs::remove_dir_all(&dest).map_err(|e| format!("Alte Version lässt sich nicht entfernen: {e}"))?;
+        fs::remove_dir_all(&dest).map_err(|e| format!("The old version cannot be removed: {e}"))?;
     }
     fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
     Ok(dest.to_string_lossy().to_string())
@@ -143,7 +143,7 @@ pub fn tab_install(src: String, resource_dir: String, id: String) -> Result<Stri
 #[tauri::command]
 pub fn tab_remove(resource_dir: String, id: String) -> Result<(), String> {
     if !valid_id(&id) {
-        return Err(format!("Ungültige Tab-ID: {id}"));
+        return Err(format!("Invalid tab ID: {id}"));
     }
     let dest = PathBuf::from(resource_dir).join("tabs").join(&id);
     if dest.exists() {
@@ -156,9 +156,9 @@ pub fn tab_remove(resource_dir: String, id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn tab_read_file(dir: String, rel: String) -> Result<String, String> {
     let root = PathBuf::from(dir).canonicalize().map_err(|e| e.to_string())?;
-    let p = root.join(&rel).canonicalize().map_err(|_| format!("{rel} fehlt im Tab"))?;
+    let p = root.join(&rel).canonicalize().map_err(|_| format!("{rel} is missing from the tab"))?;
     if !p.starts_with(&root) {
-        return Err(format!("{rel} liegt außerhalb des Tabs"));
+        return Err(format!("{rel} is outside the tab"));
     }
     fs::read_to_string(p).map_err(|e| e.to_string())
 }

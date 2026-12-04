@@ -70,7 +70,7 @@ export class Comfy {
     form.append("image", file, name);
     form.append("overwrite", "true");
     const r = await this.fetch("/upload/image", { method: "POST", body: form });
-    if (!r.ok) throw new Error(`Upload fehlgeschlagen (${r.status})`);
+    if (!r.ok) throw new Error(`Upload failed (${r.status})`);
     const j = await r.json();
     return j.subfolder ? `${j.subfolder}/${j.name}` : j.name;
   }
@@ -106,8 +106,8 @@ export class Comfy {
         const d = msg.data ?? {};
         if (d.prompt_id !== promptId) return;
         if (msg.type === "progress") onProgress({ label, value: d.value, max: d.max });
-        else if (msg.type === "executing" && d.node) onProgress({ label: `${label} · Schritt ${++done}/${nodes}`, value: done, max: nodes });
-        else if (msg.type === "execution_error") settle.reject(new Error(d.exception_message ?? "ComfyUI meldet einen Fehler"));
+        else if (msg.type === "executing" && d.node) onProgress({ label: `${label} · step ${++done}/${nodes}`, value: done, max: nodes });
+        else if (msg.type === "execution_error") settle.reject(new Error(d.exception_message ?? "ComfyUI reports an error"));
         else if (msg.type === "execution_success" || (msg.type === "executing" && d.node === null)) {
           try {
             const h = await (await this.fetch(`/history/${promptId}`)).json();
@@ -118,12 +118,12 @@ export class Comfy {
         }
     };
     const ws = await host.socket(`${this.base.replace(/^http/, "ws")}/ws?clientId=${this.clientId}`, {
-      onError: () => settle.reject(new Error("Keine Verbindung zu ComfyUI")),
+      onError: () => settle.reject(new Error("No connection to ComfyUI")),
       onText: handle,
     });
     signal?.addEventListener("abort", () => {
       this.fetch("/interrupt", { method: "POST" }).catch(() => {});
-      settle.reject(new Error("Abgebrochen"));
+      settle.reject(new Error("Cancelled"));
     });
     try {
       const r = await this.fetch("/prompt", {
@@ -132,7 +132,7 @@ export class Comfy {
         body: JSON.stringify({ prompt: graph, client_id: this.clientId }),
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error?.message ?? `ComfyUI lehnt den Workflow ab (${r.status})`);
+      if (!r.ok) throw new Error(j.error?.message ?? `ComfyUI rejected the workflow (${r.status})`);
       promptId = j.prompt_id;
       onProgress({ label, value: 0, max: 1 });
       for (const t of early.splice(0)) await handle(t);

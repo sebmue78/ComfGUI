@@ -21,7 +21,7 @@ export function HomeView({ tabs, broken, backend, onOpen, onImport, onSettings }
       <div className="home-head">
         <Mark size={34} />
         <h1>ComfGUI</h1>
-        <p>ComfyUI-Workflows als einfache Tabs. ComfyUI läuft im Hintergrund – hier oder auf einem anderen Rechner.</p>
+        <p>ComfyUI workflows as simple tabs. ComfyUI runs in the background – on this computer or on another one.</p>
       </div>
 
       <button className="home-conn" onClick={onSettings}>
@@ -47,7 +47,7 @@ export function HomeView({ tabs, broken, backend, onOpen, onImport, onSettings }
             <span className="sub">{t.manifest.description}</span>
             <span className="meta">
               {t.manifest.id} · {t.manifest.version}
-              {t.source === "builtin" ? " · eingebaut" : ""}
+              {t.source === "builtin" ? " · built in" : ""}
             </span>
           </button>
         ))}
@@ -55,8 +55,8 @@ export function HomeView({ tabs, broken, backend, onOpen, onImport, onSettings }
           <span className="card-icon">
             <PackagePlus size={20} />
           </span>
-          <b>Tab importieren</b>
-          <span className="sub">Einen Ordner mit tab.json wählen. Vor der Installation siehst du, welche Nodes und Modelle er braucht.</span>
+          <b>Import tab</b>
+          <span className="sub">Choose a folder with a tab.json. Before anything is installed you see which nodes and models it needs.</span>
         </button>
       </div>
 
@@ -64,7 +64,7 @@ export function HomeView({ tabs, broken, backend, onOpen, onImport, onSettings }
         <div className="error" key={b.dir}>
           <AlertCircle size={15} />
           <span>
-            Tab in <code>{b.dir}</code> lässt sich nicht laden: {b.problems.join(" ")}
+            The tab in <code>{b.dir}</code> cannot be loaded: {b.problems.join(" ")}
           </span>
         </div>
       ))}

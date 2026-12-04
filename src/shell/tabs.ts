@@ -3,6 +3,7 @@
 
 import { lazy, type ComponentType } from "react";
 import replacerManifest from "../../tabs/replacer/tab.json";
+import replacerGuide from "../../tabs/replacer/GUIDE.md?raw";
 import type { TabContext } from "./tabContext";
 import { validateManifest, type InstalledTab, type TabManifest } from "./tabFormat";
 import { host } from "./host";
@@ -12,7 +13,7 @@ export const BUILTIN_UI: Record<string, ComponentType<{ ctx: TabContext }>> = {
   replacer: lazy(() => import("../../tabs/replacer/src/ReplacerTab")),
 };
 
-export const BUILTIN_TABS: InstalledTab[] = [{ manifest: replacerManifest as unknown as TabManifest, source: "builtin" }];
+export const BUILTIN_TABS: InstalledTab[] = [{ manifest: replacerManifest as unknown as TabManifest, source: "builtin", guideText: replacerGuide }];
 
 const BROWSER_KEY = "comfgui.tabs";
 
@@ -28,7 +29,7 @@ export async function listTabs(resourceDir?: string): Promise<{ tabs: InstalledT
     for (const f of found) {
       const v = validateManifest(f.manifest, f.files);
       if (v.manifest && !tabs.some((t) => t.manifest.id === v.manifest!.id)) tabs.push({ manifest: v.manifest, source: "imported", dir: f.dir });
-      else broken.push({ dir: f.dir, problems: v.problems.length ? v.problems : ["Die ID ist schon vergeben."] });
+      else broken.push({ dir: f.dir, problems: v.problems.length ? v.problems : ["The ID is already taken."] });
     }
   } else {
     try {
@@ -52,7 +53,7 @@ export async function inspectFolder(dir: string): Promise<Inspected> {
 export async function inspectFiles(list: FileList): Promise<Inspected> {
   const all = [...list];
   const manifestFile = all.filter((f) => /(^|\/)tab\.json$/.test(f.webkitRelativePath || f.name)).sort((a, b) => a.webkitRelativePath.length - b.webkitRelativePath.length)[0];
-  if (!manifestFile) return { problems: ["Im Ordner liegt keine tab.json."], files: all.map((f) => f.webkitRelativePath) };
+  if (!manifestFile) return { problems: ["There is no tab.json in the folder."], files: all.map((f) => f.webkitRelativePath) };
   const root = manifestFile.webkitRelativePath.replace(/tab\.json$/, "");
   const memory: Record<string, string> = {};
   const files: string[] = [];
@@ -60,13 +61,13 @@ export async function inspectFiles(list: FileList): Promise<Inspected> {
     const rel = f.webkitRelativePath.slice(root.length);
     if (!f.webkitRelativePath.startsWith(root) || rel === "tab.json") continue;
     files.push(rel);
-    if (/\.json$/i.test(rel) && f.size < 5_000_000) memory[rel] = await f.text();
+    if (/\.(json|md)$/i.test(rel) && f.size < 5_000_000) memory[rel] = await f.text();
   }
   let raw: unknown;
   try {
     raw = JSON.parse(await manifestFile.text());
   } catch (e) {
-    return { problems: [`tab.json ist kein gültiges JSON: ${(e as Error).message}`], files };
+    return { problems: [`tab.json is not valid JSON: ${(e as Error).message}`], files };
   }
   return { ...validateManifest(raw, files), files, memory };
 }
@@ -93,9 +94,18 @@ export async function removeTab(tab: InstalledTab, resourceDir?: string): Promis
 export async function readTabFile(tab: InstalledTab, rel: string): Promise<string> {
   if (tab.files) {
     const f = tab.files[rel.replace(/\\/g, "/")];
-    if (f === undefined) throw new Error(`${rel} fehlt im Tab`);
+    if (f === undefined) throw new Error(`${rel} is missing from the tab`);
     return f;
   }
-  if (!tab.dir) throw new Error(`${rel} fehlt im Tab`);
+  if (!tab.dir) throw new Error(`${rel} is missing from the tab`);
   return host.invoke<string>("tab_read_file", { dir: tab.dir, rel });
 }
+
+/** The tab's Markdown guide, or null when it brings none. */
+export async function readGuide(tab: InstalledTab): Promise<string | null> {
+  if (tab.guideText !== undefined) return tab.guideText;
+  if (!tab.manifest.guide) return null;
+  return readTabFile(tab, tab.manifest.guide);
+}
+
+export const hasGuide = (tab: InstalledTab) => tab.guideText !== undefined || !!tab.manifest.guide;

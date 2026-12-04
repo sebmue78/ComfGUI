@@ -59,17 +59,17 @@ function BeforeAfter({ before, after }: { before: string; after: string }) {
   };
   return (
     <div className="compare" onPointerDown={move} onPointerMove={move}>
-      <img src={before} alt="Original-Frame" draggable={false} />
-      <img className="after" src={after} alt="Bearbeiteter Frame" draggable={false} style={{ clipPath: `inset(0 0 0 ${x}%)` }} />
+      <img src={before} alt="Original frame" draggable={false} />
+      <img className="after" src={after} alt="Edited frame" draggable={false} style={{ clipPath: `inset(0 0 0 ${x}%)` }} />
       <div className="handle" style={{ left: `${x}%` }} />
       <span className="tag lbl l">Original</span>
-      <span className="tag lbl r">Bearbeitet</span>
+      <span className="tag lbl r">Edited</span>
     </div>
   );
 }
 
 function Result({ r, p, label }: { r?: RenderResult; p: Project; label: string }) {
-  if (!r) return <div className="placeholder">{label} noch nicht gerendert</div>;
+  if (!r) return <div className="placeholder">{label} not rendered yet</div>;
   const demo = !!r.demoFilter;
   return <WindowVideo src={r.url} filter={r.demoFilter} from={demo ? p.windowStart : undefined} to={demo ? p.windowStart + windowFrames(p) : undefined} />;
 }
@@ -101,7 +101,7 @@ export function Stage({ p, onPlayhead, seekTo }: { p: Project; onPlayhead: (f: n
   if (p.view === "original") {
     body = <WindowVideo src={p.url} videoRef={video} auto={false} onTime={onPlayhead} tag="Original" />;
   } else if (p.view === "frame") {
-    body = p.edited ? <BeforeAfter before={p.edited.originalUrl ?? still ?? ""} after={p.edited.url} /> : still ? <img className="media" src={still} alt="Markierter Frame" /> : null;
+    body = p.edited ? <BeforeAfter before={p.edited.originalUrl ?? still ?? ""} after={p.edited.url} /> : still ? <img className="media" src={still} alt="Marked frame" /> : null;
   } else if (p.view === "ripple" || p.view === "viggle") {
     const r = p.results[p.view];
     body = r ? (
@@ -116,7 +116,7 @@ export function Stage({ p, onPlayhead, seekTo }: { p: Project; onPlayhead: (f: n
         </figure>
       </div>
     ) : (
-      <div className="grid n2"><div /><div className="placeholder">Noch nicht gerendert</div></div>
+      <div className="grid n2"><div /><div className="placeholder">Not rendered yet</div></div>
     );
   } else {
     body = (

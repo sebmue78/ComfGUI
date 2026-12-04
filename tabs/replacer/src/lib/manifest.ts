@@ -51,7 +51,7 @@ export function modelsFor(gpu: GpuProfile): ModelFile[] {
 
 export function pick(gpu: GpuProfile, role: Role): ModelFile {
   const m = modelsFor(gpu).find((x) => x.role === role);
-  if (!m) throw new Error(`Kein Modell für ${role} (${gpu})`);
+  if (!m) throw new Error(`No model for ${role} (${gpu})`);
   return m;
 }
 

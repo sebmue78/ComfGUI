@@ -60,16 +60,16 @@ export function Timeline({ p, playhead, onChange, onSeek }: Props) {
         {strip}
         <div className="shade" style={{ left: 0, width: pct(p.windowStart) }} />
         <div className="shade" style={{ left: pct(p.windowStart + wf), right: 0 }} />
-        <div className="window" style={{ left: pct(p.windowStart), width: pct(wf) }} onPointerDown={drag("window")} title="Shot-Fenster verschieben" />
+        <div className="window" style={{ left: pct(p.windowStart), width: pct(wf) }} onPointerDown={drag("window")} title="Move the shot window" />
         <div className="playhead" style={{ left: pct(playhead) }} />
-        <div className="marker" style={{ left: pct(p.windowStart + p.marker) }} title="Frame zum Bearbeiten" onPointerDown={drag("marker")} />
+        <div className="marker" style={{ left: pct(p.windowStart + p.marker) }} title="Frame to edit" onPointerDown={drag("marker")} />
       </div>
       <div className="timeline-info">
         <span>
-          Fenster <b>{fmt(p.windowStart)} – {fmt(p.windowStart + wf)}</b> · {wf} Frames
+          Window <b>{fmt(p.windowStart)} – {fmt(p.windowStart + wf)}</b> · {wf} frames
         </span>
         <span>
-          Bearbeiteter Frame <b>{fmt(p.windowStart + p.marker)}</b> (Nr. {p.marker} im Fenster)
+          Edited frame <b>{fmt(p.windowStart + p.marker)}</b> (no. {p.marker} in the window)
         </span>
         <span>{fmt(total)}</span>
       </div>

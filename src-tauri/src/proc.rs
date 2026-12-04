@@ -84,7 +84,7 @@ pub fn run_logged(cmd: &mut Command, on_line: Arc<dyn Fn(String) + Send + Sync>,
         on_line(l)
     });
     let program = cmd.get_program().to_string_lossy().to_string();
-    let (mut child, pumps) = spawn_logged(cmd, log).map_err(|e| format!("{program} lässt sich nicht starten: {e}"))?;
+    let (mut child, pumps) = spawn_logged(cmd, log).map_err(|e| format!("{program} cannot be started: {e}"))?;
     *current.lock().unwrap() = Some(child.id());
     let status = child.wait();
     *current.lock().unwrap() = None;
@@ -93,7 +93,7 @@ pub fn run_logged(cmd: &mut Command, on_line: Arc<dyn Fn(String) + Send + Sync>,
     }
     match status {
         Ok(s) if s.success() => Ok(()),
-        Ok(s) => Err(format!("{program} ist mit Code {} abgebrochen:\n{}", s.code().map(|c| c.to_string()).unwrap_or("?".into()), tail.lock().unwrap().join("\n"))),
+        Ok(s) => Err(format!("{program} stopped with code {}:\n{}", s.code().map(|c| c.to_string()).unwrap_or("?".into()), tail.lock().unwrap().join("\n"))),
         Err(e) => Err(format!("{program}: {e}")),
     }
 }
