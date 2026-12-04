@@ -210,7 +210,10 @@ function Install({ dir, onBack, onDone }: { dir: string; onBack: () => void; onD
     ];
     return () => offs.forEach((p) => p.then((off) => off()));
   }, []);
-  useEffect(() => logEnd.current?.scrollIntoView({ block: "end" }), [log.length]);
+  // scrollIntoView returns a promise in newer WebView2/Chromium, which React would take for a cleanup function
+  useEffect(() => {
+    logEnd.current?.scrollIntoView({ block: "end" });
+  }, [log.length]);
 
   const run = async () => {
     setState("running");

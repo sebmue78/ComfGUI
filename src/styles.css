@@ -313,3 +313,10 @@ textarea.field.plain { font-family: inherit; font-size: 13px; min-height: 70px; 
 .err-text { grid-column: 2 / 4; color: #d33 !important; }
 .hint code { font-size: 11px; }
 .model .sub a { color: var(--text-2); }
+
+/* crash screen and banner */
+.fr-card.crash h1 { margin: 0; font-size: 20px; }
+.fr-card.crash .log { max-height: 320px; overflow: auto; white-space: pre-wrap; user-select: text; }
+.crash-banner { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: min(720px, calc(100% - 32px)); display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--bg); box-shadow: var(--shadow); color: var(--warn); z-index: 1000; font-size: 13px; }
+.crash-banner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crash-banner button { color: var(--text-2); }
