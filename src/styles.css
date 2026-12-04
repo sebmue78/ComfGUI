@@ -107,26 +107,28 @@ svg { display: block; flex: none; }
 /* ---------- stage ---------- */
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 4px 24px 10px; position: relative; isolation: isolate; }
 .stage::before { content: ""; position: absolute; left: 50%; top: 42%; width: 100%; height: 80%; transform: translate(-50%, -50%); background: radial-gradient(ellipse at center, var(--glow) 0%, transparent 62%); pointer-events: none; z-index: -1; }
-.stage-frame { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; }
-.media { max-width: 100%; max-height: 100%; border-radius: var(--radius); box-shadow: var(--print); background: #000; display: block; animation: rise 0.6s var(--ease) backwards; }
-.media-wrap { position: relative; max-width: 100%; max-height: 100%; display: flex; }
+/* the frame is a size container: media below fit into it (contain), whatever their aspect ratio */
+.stage-frame { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; container-type: size; }
+.media { max-width: 100cqw; max-height: 100cqh; object-fit: contain; border-radius: var(--radius); box-shadow: var(--print); background: #000; display: block; animation: rise 0.6s var(--ease) backwards; }
+.media-wrap { position: relative; max-width: 100%; display: flex; }
 .media-wrap .tag { position: absolute; left: 12px; top: 12px; }
 .tag { height: 24px; padding: 0 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 11.5px; font-weight: 520; display: inline-flex; align-items: center; gap: 6px; backdrop-filter: blur(8px); }
 .play-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; }
 .media-wrap:hover .play-overlay { opacity: 1; }
 .play-overlay span { width: 52px; height: 52px; border-radius: 50%; background: rgba(0, 0, 0, 0.45); color: #fff; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
 
-.grid { display: grid; gap: 14px; width: 100%; max-height: 100%; align-content: center; }
+.grid { display: grid; gap: 14px; width: 100%; max-height: 100%; align-content: center; justify-items: center; }
 .grid.n2 { grid-template-columns: 1fr 1fr; }
 .grid.n3 { grid-template-columns: 1fr 1fr 1fr; }
-.grid figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .grid figcaption { font-size: 12px; color: var(--text-2); font-weight: 520; text-align: center; }
-.grid .media { width: 100%; }
-.grid .placeholder { aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--surface); display: flex; align-items: center; justify-content: center; color: var(--text-3); font-size: 12.5px; text-align: center; padding: 12px; }
+/* leave room for the caption under each tile */
+.grid .media { max-width: 100%; max-height: calc(100cqh - 30px); }
+.grid .placeholder { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius); background: var(--surface); display: flex; align-items: center; justify-content: center; color: var(--text-3); font-size: 12.5px; text-align: center; padding: 12px; }
 
 /* before / after slider */
-.compare { position: relative; max-width: 100%; max-height: 100%; border-radius: var(--radius); overflow: hidden; box-shadow: var(--print); cursor: ew-resize; animation: rise 0.6s var(--ease) backwards; }
-.compare img { display: block; max-width: 100%; max-height: 100%; pointer-events: none; }
+.compare { position: relative; max-width: 100cqw; max-height: 100cqh; border-radius: var(--radius); overflow: hidden; box-shadow: var(--print); cursor: ew-resize; animation: rise 0.6s var(--ease) backwards; }
+.compare img { display: block; max-width: 100cqw; max-height: 100cqh; pointer-events: none; }
 .compare .after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .compare .handle { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 12px rgba(0, 0, 0, 0.4); transform: translateX(-1px); pointer-events: none; }
 .compare .handle::after { content: ""; position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
