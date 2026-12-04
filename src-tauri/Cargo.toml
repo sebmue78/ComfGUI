@@ -1,6 +1,6 @@
 [package]
 name = "comfgui"
-version = "0.3.1"
+version = "0.4.0"
 description = "ComfyUI workflows as simple tabs"
 authors = ["Sebastian Müller"]
 license = "AGPL-3.0-only"
