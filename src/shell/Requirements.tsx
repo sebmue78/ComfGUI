@@ -201,7 +201,7 @@ function Install({ m, packs, models, setup, onDone }: { m: TabManifest; packs: N
     setError(null);
     try {
       if (what === "nodes") {
-        const failed = await host.invoke("nodes_install", { resourceDir: setup.resourceDir, packs: packs.map((p) => ({ name: p.name, source: p.source })) }).then(
+        const failed = await host.invoke("nodes_install", { resourceDir: setup.resourceDir, packs: packs.map((p) => ({ name: p.name, source: p.source, minVersion: p.minVersion, repair: true })) }).then(
           () => null,
           (e) => e,
         );
@@ -292,7 +292,7 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
       if (isGithub(p.source)) lines.push(`git clone ${p.source} "${dest}"`);
       else if (hf) lines.push(`hf download ${hf[1]} --revision ${hf[2]} --include "${hf[3]}/*" --local-dir hf_tmp`, `# then move hf_tmp/${hf[3]} to "${dest}"`);
       else lines.push(`# ${p.name}: from ${p.source} to "${dest}"`);
-      lines.push(`# then, with this ComfyUI's Python: python -m pip install -r "${at("custom_nodes", p.name, "requirements.txt")}"`);
+      lines.push(`# then, with this ComfyUI's Python: python -m pip install -r "${at("custom_nodes", p.name, "requirements.txt")}" (a pack with only a pyproject.toml: the packages under dependencies there)`);
     }
     for (const x of models) lines.push(`curl -L -C - --create-dirs -o "${at("models", ...x.folder.split("/"), x.file)}" "${x.url}"`);
     return lines.join("\n");

@@ -9,6 +9,7 @@ import { FirstRun } from "./shell/FirstRun";
 import { GuideDialog } from "./shell/GuideDialog";
 import { HomeView } from "./shell/HomeView";
 import { ImportDialog } from "./shell/ImportDialog";
+import { Provision } from "./shell/Provision";
 import { SettingsDialog } from "./shell/SettingsDialog";
 import { TabHost } from "./shell/TabHost";
 import { hasGuide, listTabs } from "./shell/tabs";
@@ -120,6 +121,7 @@ export function App() {
       </aside>
 
       <main className="workspace">
+        <Provision tabs={tabs} comfy={backend.comfy} info={backend.info} setup={setup} />
         {open.length > 0 && (
           <div className="tabbar" role="tablist">
             {open.map((id) => {

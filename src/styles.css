@@ -342,3 +342,5 @@ textarea.field.plain { font-family: inherit; font-size: 13px; min-height: 70px; 
 .md th { font-weight: 600; color: var(--text-2); border-top: 0; }
 .md a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .dialog.guide .md > h1:first-child { display: none; } /* the dialog head already names the guide */
+.provision-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; margin: 10px 14px 0; border-radius: 12px; background: var(--surface); font-size: 13px; }
+.provision-bar .grow { flex: 1; }

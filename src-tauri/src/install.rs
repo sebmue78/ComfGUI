@@ -63,7 +63,7 @@ impl Paths {
 }
 
 /// Which PyTorch build: CUDA (Windows/Linux with NVIDIA), MPS (Apple Silicon, the normal PyPI wheel) or CPU.
-fn torch_index(torch: &str) -> Option<String> {
+pub fn torch_index(torch: &str) -> Option<String> {
     // developer override, e.g. for a test machine that cannot reach download.pytorch.org: "pypi" or an index URL
     if let Ok(v) = std::env::var("COMFGUI_TORCH_INDEX") {
         return (v != "pypi").then_some(v);

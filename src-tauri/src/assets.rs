@@ -1,6 +1,9 @@
 // Custom node packs and models for the app's own ComfyUI (resource folder).
 //   node packs: git clone (or the GitHub ZIP without git), or a single folder from a Hugging Face repo,
-//               then their requirements.txt with uv into the shared venv
+//               then their Python dependencies (requirements.txt or pyproject.toml) with uv into the shared venv.
+//               A pack below its minVersion is replaced after a snapshot (old folder + `uv pip freeze`) and
+//               rolled back if that fails; a pack ComfyUI cannot load gets its dependencies installed again.
+//               PyTorch is put back if a pack's dependencies replaced it (it would lose CUDA/MPS).
 //   models:     plain HTTPS download into models/<folder>/, resumable via a .part file
 // Progress goes to the frontend as `assets-progress` and `assets-log`.
 
@@ -25,9 +28,15 @@ pub struct Assets {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PackSpec {
     name: String,
     source: String,
+    #[serde(default)]
+    min_version: Option<String>,
+    /// The folder is there but ComfyUI does not know its nodes: install its dependencies again.
+    #[serde(default)]
+    repair: bool,
 }
 
 #[derive(Deserialize)]
@@ -58,12 +67,7 @@ fn safe_name(s: &str) -> Result<&str, String> {
 }
 
 fn client() -> Result<reqwest::blocking::Client, String> {
-    reqwest::blocking::Client::builder()
-        .user_agent("ComfGUI")
-        .connect_timeout(Duration::from_secs(20))
-        .timeout(None)
-        .build()
-        .map_err(|e| e.to_string())
+    reqwest::blocking::Client::builder().user_agent("ComfGUI").connect_timeout(Duration::from_secs(20)).timeout(None).build().map_err(|e| e.to_string())
 }
 
 fn with_token(url: &str, req: reqwest::blocking::RequestBuilder) -> reqwest::blocking::RequestBuilder {
@@ -144,7 +148,9 @@ fn unzip_strip_top(bytes: Vec<u8>, dest: &Path) -> Result<(), String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("ZIP defekt: {e}"))?;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
-        let Some(path) = f.enclosed_name() else { continue };
+        let Some(path) = f.enclosed_name() else {
+            continue;
+        };
         let rel: PathBuf = path.components().skip(1).collect();
         if rel.as_os_str().is_empty() {
             continue;
@@ -214,6 +220,186 @@ fn fetch_pack(source: &str, dest: &Path, id: &str, st: &Assets, log: &Log, repor
     Err(format!("The app cannot download from this source yet: {source}"))
 }
 
+/// `[project] version = "0.2.0"` from a pack's pyproject.toml.
+fn pack_version(dir: &Path) -> Option<String> {
+    let text = fs::read_to_string(dir.join("pyproject.toml")).ok()?;
+    let mut in_project = false;
+    for line in text.lines() {
+        let l = line.trim();
+        if l.starts_with('[') {
+            in_project = l == "[project]";
+            continue;
+        }
+        if in_project {
+            if let Some(v) = l.strip_prefix("version") {
+                let v = v.trim_start();
+                if let Some(v) = v.strip_prefix('=') {
+                    return Some(v.trim().trim_matches(['"', '\'']).to_string()).filter(|v| !v.is_empty());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// "0.4.1" >= "0.4.0"; non-numeric parts count as 0.
+pub fn version_at_least(have: &str, want: &str) -> bool {
+    let parse = |s: &str| -> Vec<u64> { s.trim_start_matches('v').split(['.', '-', '+']).take(3).map(|x| x.parse().unwrap_or(0)).collect() };
+    let (a, b) = (parse(have), parse(want));
+    for i in 0..3 {
+        let (x, y) = (a.get(i).copied().unwrap_or(0), b.get(i).copied().unwrap_or(0));
+        if x != y {
+            return x > y;
+        }
+    }
+    true
+}
+
+/// The file uv reads a pack's dependencies from, if it has any.
+fn deps_file(dir: &Path) -> Option<PathBuf> {
+    let req = dir.join("requirements.txt");
+    if req.exists() {
+        return Some(req);
+    }
+    let py = dir.join("pyproject.toml");
+    let text = fs::read_to_string(&py).ok()?;
+    // uv reads [project] dependencies from pyproject.toml without building the pack
+    text.contains("dependencies").then_some(py)
+}
+
+fn freeze(p: &Paths, py: &Path) -> Option<String> {
+    let out = p.uv().args(["pip", "freeze", "--python"]).arg(py).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+/// torch, torchvision, torchaudio pins from a `pip freeze`.
+fn torch_pins(freeze: &str) -> Vec<String> {
+    freeze.lines().map(str::trim).filter(|l| ["torch==", "torchvision==", "torchaudio=="].iter().any(|p| l.starts_with(p))).map(str::to_string).collect()
+}
+
+/// Install a pack's dependencies; if that changed PyTorch, put the build from the install back.
+fn install_deps(res: &Path, dir: &Path, name: &str, st: &Assets, log: &Log) -> Result<(), String> {
+    let Some(file) = deps_file(dir) else {
+        log(format!("{name}: no Python dependencies"));
+        return Ok(());
+    };
+    let p = Paths::new(res);
+    let py = proc::venv_python(&p.venv);
+    let before = freeze(&p, &py).map(|f| torch_pins(&f)).unwrap_or_default();
+    log(format!("{name}: {} with uv", file.file_name().unwrap_or_default().to_string_lossy()));
+    let mut c = p.uv();
+    c.args(["pip", "install", "--python"]).arg(&py).arg("-r").arg(&file);
+    let r = run_logged(&mut c, log.clone(), &st.current);
+    let after = freeze(&p, &py).map(|f| torch_pins(&f)).unwrap_or_default();
+    if !before.is_empty() && before != after {
+        log(format!("{name} changed PyTorch – restoring {}", before.join(", ")));
+        let torch = resources::read_manifest(res)["torch"].as_str().unwrap_or("").to_string();
+        let mut c = p.uv();
+        c.args(["pip", "install", "--python"]).arg(&py).args(&before);
+        if let Some(index) = crate::install::torch_index(&torch) {
+            c.arg("--index-url").arg(index);
+        }
+        run_logged(&mut c, log.clone(), &st.current)?;
+    }
+    r
+}
+
+/// Move the installed pack and the package list aside before an update: <res>/snapshots/<time>-<name>/
+fn snapshot_pack(res: &Path, dest: &Path, name: &str) -> Result<PathBuf, String> {
+    let stamp = crate::now_iso().replace(':', "-");
+    let snap = res.join("snapshots").join(format!("{stamp}-{name}"));
+    fs::create_dir_all(&snap).map_err(|e| format!("Snapshot folder cannot be created: {e}"))?;
+    let p = Paths::new(res);
+    if let Some(f) = freeze(&p, &proc::venv_python(&p.venv)) {
+        let _ = fs::write(snap.join("pip-freeze.txt"), f);
+    }
+    fs::rename(dest, snap.join(name)).map_err(|e| format!("{name} cannot be moved into the snapshot: {e}"))?;
+    Ok(snap)
+}
+
+fn remember_pack(res: &Path, name: &str, source: &str, rev: &str) -> Result<(), String> {
+    let mut packs = resources::read_manifest(res)["nodePacks"].clone();
+    if !packs.is_object() {
+        packs = json!({});
+    }
+    packs[name] = json!({ "source": source, "revision": rev, "version": pack_version(&res.join("custom_nodes").join(name)), "installedAt": crate::now_iso() });
+    resources::write_manifest(res, json!({ "nodePacks": packs }))
+}
+
+/// What to do with one pack.
+#[derive(Debug, PartialEq)]
+enum PackAction {
+    Install,
+    Update(String), // installed version below minVersion
+    Repair,
+    Skip,
+}
+
+fn pack_action(dest: &Path, pack: &PackSpec) -> PackAction {
+    if !dest.exists() {
+        return PackAction::Install;
+    }
+    if let (Some(want), Some(have)) = (pack.min_version.as_deref(), pack_version(dest)) {
+        if !version_at_least(&have, want) {
+            return PackAction::Update(have);
+        }
+    }
+    if pack.repair {
+        PackAction::Repair
+    } else {
+        PackAction::Skip
+    }
+}
+
+fn install_one(res: &Path, pack: &PackSpec, name: &str, st: &Assets, log: &Log, report: &Report) -> Result<&'static str, String> {
+    let dest = res.join("custom_nodes").join(name);
+    let action = pack_action(&dest, pack);
+    if action == PackAction::Skip {
+        log(format!("{name}: already there, skipped"));
+        return Ok("skipped");
+    }
+    if action == PackAction::Repair {
+        log(format!("── {name}: ComfyUI did not load it – installing its dependencies again"));
+        report(Progress { id: name.into(), received: 0, total: None, state: "running", message: None });
+        install_deps(res, &dest, name, st, log)?;
+        return Ok("done");
+    }
+    log(match &action {
+        PackAction::Update(have) => format!("── {name}: {have} is older than {} – updating from {}", pack.min_version.as_deref().unwrap_or("?"), pack.source),
+        _ => format!("── {name} from {}", pack.source),
+    });
+    report(Progress { id: name.into(), received: 0, total: None, state: "running", message: None });
+    let tmp = res.join("custom_nodes").join(format!(".{name}.download"));
+    let _ = fs::remove_dir_all(&tmp);
+    let rev = match fetch_pack(&pack.source, &tmp, name, st, log, report) {
+        Ok(rev) => rev,
+        Err(e) => {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+    };
+    let snap = match action {
+        PackAction::Update(_) => Some(snapshot_pack(res, &dest, name)?),
+        _ => None,
+    };
+    let r = fs::rename(&tmp, &dest).map_err(|e| e.to_string()).and_then(|_| install_deps(res, &dest, name, st, log)).and_then(|_| remember_pack(res, name, &pack.source, &rev));
+    if let Err(e) = r {
+        let _ = fs::remove_dir_all(&tmp);
+        if let Some(snap) = snap {
+            // rollback: the previous version goes back where it was
+            let _ = fs::remove_dir_all(&dest);
+            if fs::rename(snap.join(name), &dest).is_ok() {
+                log(format!("{name}: update failed – the previous version is back (snapshot in {})", snap.display()));
+            }
+        }
+        return Err(e);
+    }
+    if let Some(snap) = snap {
+        log(format!("{name}: updated; the previous version is kept in {}", snap.display()));
+    }
+    Ok("done")
+}
+
 fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: Report) -> Result<(), String> {
     let p = Paths::new(res);
     let py = proc::venv_python(&p.venv);
@@ -224,36 +410,9 @@ fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: 
     for pack in packs {
         let id = pack.name.clone();
         let name = safe_name(&pack.name)?;
-        let dest = res.join("custom_nodes").join(name);
-        if dest.exists() {
-            log(format!("{name}: already there, skipped"));
-            report(Progress { id, received: 0, total: None, state: "skipped", message: Some("already there".into()) });
-            continue;
-        }
-        log(format!("── {name} from {}", pack.source));
-        report(Progress { id: id.clone(), received: 0, total: None, state: "running", message: None });
-        let tmp = res.join("custom_nodes").join(format!(".{name}.download"));
-        let _ = fs::remove_dir_all(&tmp);
-        let r = fetch_pack(&pack.source, &tmp, &id, st, &log, &report).and_then(|rev| {
-            fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
-            let req = dest.join("requirements.txt");
-            if req.exists() {
-                log(format!("{name}: requirements.txt with uv"));
-                let mut c = p.uv();
-                c.args(["pip", "install", "--python"]).arg(&py).arg("-r").arg(&req);
-                run_logged(&mut c, log.clone(), &st.current)?;
-            }
-            let mut packs = resources::read_manifest(res)["nodePacks"].clone();
-            if !packs.is_object() {
-                packs = json!({});
-            }
-            packs[name] = json!({ "source": pack.source, "revision": rev, "installedAt": crate::now_iso() });
-            resources::write_manifest(res, json!({ "nodePacks": packs }))
-        });
-        match r {
-            Ok(()) => report(Progress { id, received: 0, total: None, state: "done", message: None }),
+        match install_one(res, pack, name, st, &log, &report) {
+            Ok(state) => report(Progress { id, received: 0, total: None, state, message: (state == "skipped").then(|| "already there".into()) }),
             Err(e) => {
-                let _ = fs::remove_dir_all(&tmp);
                 log(format!("{name}: {e}"));
                 report(Progress { id, received: 0, total: None, state: "error", message: Some(e.clone()) });
                 failed.push(name.to_string());
@@ -266,7 +425,7 @@ fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: 
     if failed.is_empty() {
         Ok(())
     } else {
-        Err(format!("Nicht installiert: {}", failed.join(", ")))
+        Err(format!("Not installed: {}", failed.join(", ")))
     }
 }
 
@@ -375,6 +534,58 @@ mod tests {
         assert!(safe_name("..").is_err() && safe_name("a/b").is_err() && safe_name("ComfyUI-GGUF").is_ok());
     }
 
+    fn tmp_dir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("comfgui-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn versions() {
+        assert!(version_at_least("0.4.1", "0.4.0"));
+        assert!(version_at_least("0.4.0", "0.4"));
+        assert!(version_at_least("v1.0.0", "0.9.9"));
+        assert!(!version_at_least("0.3.9", "0.4.0"));
+        assert!(!version_at_least("0.10", "0.11.0"));
+    }
+
+    #[test]
+    fn pack_files() {
+        let d = tmp_dir("pack");
+        assert_eq!(pack_version(&d), None);
+        assert_eq!(deps_file(&d), None);
+        fs::write(d.join("pyproject.toml"), "[tool.x]\nversion = \"9\"\n[project]\nname = \"x\"\nversion = \"0.2.0\"\ndependencies = [\"numpy\"]\n").unwrap();
+        assert_eq!(pack_version(&d).as_deref(), Some("0.2.0"));
+        assert_eq!(deps_file(&d), Some(d.join("pyproject.toml")));
+        fs::write(d.join("requirements.txt"), "numpy\n").unwrap();
+        assert_eq!(deps_file(&d), Some(d.join("requirements.txt")));
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn actions() {
+        let d = tmp_dir("action");
+        let dest = d.join("Pack");
+        let spec = |min: Option<&str>, repair| PackSpec { name: "Pack".into(), source: "https://github.com/a/b".into(), min_version: min.map(str::to_string), repair };
+        assert_eq!(pack_action(&dest, &spec(Some("1.0"), true)), PackAction::Install);
+        fs::create_dir_all(&dest).unwrap();
+        assert_eq!(pack_action(&dest, &spec(None, false)), PackAction::Skip);
+        assert_eq!(pack_action(&dest, &spec(None, true)), PackAction::Repair);
+        // without a version in the pack, minVersion cannot be checked: never replace it blindly
+        assert_eq!(pack_action(&dest, &spec(Some("1.0"), false)), PackAction::Skip);
+        fs::write(dest.join("pyproject.toml"), "[project]\nversion = \"0.9.0\"\n").unwrap();
+        assert_eq!(pack_action(&dest, &spec(Some("1.0"), false)), PackAction::Update("0.9.0".into()));
+        assert_eq!(pack_action(&dest, &spec(Some("0.9"), false)), PackAction::Skip);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn torch_lines() {
+        let f = "numpy==2.1.0\ntorch==2.9.0+cu130\ntorchaudio==2.9.0+cu130\ntorchsde==0.2.6\ntorchvision==0.24.0+cu130\n";
+        assert_eq!(torch_pins(f), vec!["torch==2.9.0+cu130", "torchaudio==2.9.0+cu130", "torchvision==0.24.0+cu130"]);
+    }
+
     /// Resume: a cut-off .part file is continued with a Range request and ends up byte-identical.
     #[test]
     #[ignore]
@@ -393,6 +604,32 @@ mod tests {
         let _ = fs::remove_dir_all(dir);
     }
 
+    /// The replacer's GitHub packs into a resource folder made by the install test: fresh install, a repair,
+    /// and an update below minVersion with snapshot. COMFGUI_INSTALL_TEST=/tmp/res cargo test packs_real -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn packs_real() {
+        let res = PathBuf::from(std::env::var("COMFGUI_INSTALL_TEST").unwrap());
+        let st = Assets::default();
+        let log: Log = Arc::new(|l| println!("{l}"));
+        let report: Report = Arc::new(|p| println!("  {} {} {:?}", p.id, p.state, p.message));
+        let pack = |name: &str, source: &str, min: Option<&str>, repair| PackSpec { name: name.into(), source: source.into(), min_version: min.map(str::to_string), repair };
+        let wn = "https://github.com/WepeNerd/ComfyUI-WepeNerd";
+        let h3 = "https://github.com/Zironic/H3-Optimizations";
+        install_packs(&res, &[pack("ComfyUI-WepeNerd", wn, None, true), pack("H3-Optimizations", h3, Some("0.4.0"), true)], &st, log.clone(), report.clone()).unwrap();
+        assert!(res.join("custom_nodes/ComfyUI-WepeNerd/ripple_node.py").exists());
+        // a second run with repair installs only the dependencies again
+        install_packs(&res, &[pack("ComfyUI-WepeNerd", wn, None, true)], &st, log.clone(), report.clone()).unwrap();
+        // pretend the installed version is old: the update keeps a snapshot
+        let toml = res.join("custom_nodes/ComfyUI-WepeNerd/pyproject.toml");
+        let text = fs::read_to_string(&toml).unwrap();
+        fs::write(&toml, text.replacen("version = \"", "version = \"0.0.0-old\"\n#", 1)).unwrap();
+        install_packs(&res, &[pack("ComfyUI-WepeNerd", wn, Some("0.1.0"), false)], &st, log.clone(), report.clone()).unwrap();
+        assert!(version_at_least(&pack_version(&res.join("custom_nodes/ComfyUI-WepeNerd")).unwrap(), "0.1.0"));
+        let snaps: Vec<_> = fs::read_dir(res.join("snapshots")).unwrap().flatten().map(|e| e.path()).collect();
+        assert!(snaps.iter().any(|s| s.join("ComfyUI-WepeNerd").exists() && s.join("pip-freeze.txt").exists()));
+    }
+
     /// Real downloads into a resource folder made by the install test:
     /// COMFGUI_INSTALL_TEST=/tmp/res cargo test assets_real -- --ignored --nocapture
     #[test]
@@ -403,8 +640,13 @@ mod tests {
         let log: Log = Arc::new(|l| println!("{l}"));
         let report: Report = Arc::new(|p| println!("  {} {} {:?} {}", p.id, p.state, p.total, p.received));
         let packs = vec![
-            PackSpec { name: "ComfyUI-GGUF".into(), source: "https://github.com/city96/ComfyUI-GGUF".into() },
-            PackSpec { name: "ComfyUI-Viggle-Remake".into(), source: "https://huggingface.co/Viggle/Viggle-Remake/tree/main/comfyui/ComfyUI-Viggle-Remake".into() },
+            PackSpec { name: "ComfyUI-GGUF".into(), source: "https://github.com/city96/ComfyUI-GGUF".into(), min_version: None, repair: false },
+            PackSpec {
+                name: "ComfyUI-Viggle-Remake".into(),
+                source: "https://huggingface.co/Viggle/Viggle-Remake/tree/main/comfyui/ComfyUI-Viggle-Remake".into(),
+                min_version: None,
+                repair: false,
+            },
         ];
         install_packs(&res, &packs, &st, log.clone(), report.clone()).unwrap();
         let models = vec![ModelSpec {
