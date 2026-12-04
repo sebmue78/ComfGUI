@@ -40,13 +40,13 @@ try {
   await page.fill(".firstrun input.field", resDir);
   await sleep(1500);
   await show("folder typed");
-  await page.click("text=Weiter");
+  await page.click("text=Continue");
   await sleep(2000);
-  await show("after Weiter");
+  await show("after Continue");
   await page.click(".choice >> nth=0");
   await sleep(2000);
   await show("install step");
-  await page.click("button:has-text('Installieren')");
+  await page.click("button:has-text('Install')");
   for (let t = 10; t <= 120; t += 10) {
     await sleep(10000);
     await show(`installing ${t}s`);

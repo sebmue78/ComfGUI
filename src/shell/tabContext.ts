@@ -14,5 +14,6 @@ export type TabContext = {
   sidebar: HTMLElement | null; // a slot in the app sidebar for the tab's own list (projects …)
   theme: "light" | "dark";
   openSettings: () => void;
+  openGuide?: () => void; // set when the tab brings a guide (tab.json "guide")
   setup: SetupInfo; // where ComfyUI lives: install into it, or tell where things go
 };

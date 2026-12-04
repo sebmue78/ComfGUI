@@ -1,16 +1,17 @@
 // The ComfGUI shell: sidebar with the installed tabs, a tab bar for the open ones, settings and the
 // first-run setup. Tabs stay mounted while they are open, so switching keeps their state.
 
-import { Home, PackagePlus, Settings as Cog, X } from "lucide-react";
+import { CircleHelp, Home, PackagePlus, Settings as Cog, X } from "lucide-react";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { backendText, useBackend } from "./shell/backend";
 import { loadConfig, saveConfig, type AppConfig } from "./shell/config";
 import { FirstRun } from "./shell/FirstRun";
+import { GuideDialog } from "./shell/GuideDialog";
 import { HomeView } from "./shell/HomeView";
 import { ImportDialog } from "./shell/ImportDialog";
 import { SettingsDialog } from "./shell/SettingsDialog";
 import { TabHost } from "./shell/TabHost";
-import { listTabs } from "./shell/tabs";
+import { hasGuide, listTabs } from "./shell/tabs";
 import type { SetupInfo } from "./shell/Requirements";
 import { host } from "./shell/host";
 import type { InstalledTab } from "./shell/tabFormat";
@@ -23,6 +24,7 @@ export function App() {
   const [broken, setBroken] = useState<{ dir: string; problems: string[] }[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [guideFor, setGuideFor] = useState<string | null>(null);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const backend = useBackend(cfg);
 
@@ -88,7 +90,7 @@ export function App() {
         </div>
         <nav className="side-nav">
           <button className={`side-item ${!active ? "on" : ""}`} onClick={() => update({ activeTab: null })}>
-            <Home size={17} /> Start
+            <Home size={17} /> Home
           </button>
         </nav>
         <div className="side-label">Tabs</div>
@@ -97,11 +99,11 @@ export function App() {
             <button key={t.manifest.id} className={`side-item ${active === t.manifest.id ? "on" : ""}`} onClick={() => openTab(t.manifest.id)}>
               <TabIcon name={t.manifest.icon} size={16} />
               <span className="grow">{t.manifest.name}</span>
-              {open.includes(t.manifest.id) && active !== t.manifest.id && <span className="sub">offen</span>}
+              {open.includes(t.manifest.id) && active !== t.manifest.id && <span className="sub">open</span>}
             </button>
           ))}
           <button className="side-item" onClick={() => setImportOpen(true)}>
-            <PackagePlus size={16} /> Tab importieren
+            <PackagePlus size={16} /> Import tab
           </button>
         </nav>
         {/* the active tab's own list (e.g. the replacer's projects) */}
@@ -112,7 +114,7 @@ export function App() {
             <span className="grow">{backendText(backend)}</span>
           </button>
           <button className="side-item" onClick={() => setSettingsOpen(true)}>
-            <Cog size={17} /> Einstellungen
+            <Cog size={17} /> Settings
           </button>
         </div>
       </aside>
@@ -128,7 +130,7 @@ export function App() {
                   <span>{t.manifest.name}</span>
                   <button
                     className="x"
-                    aria-label={`${t.manifest.name} schließen`}
+                    aria-label={`Close ${t.manifest.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       closeTab(id);
@@ -139,6 +141,12 @@ export function App() {
                 </div>
               );
             })}
+            <span className="spacer" />
+            {active && hasGuide(byId.get(active)!) && (
+              <button className="btn ghost small guide-btn" onClick={() => setGuideFor(active)} title="How to use this tab">
+                <CircleHelp size={15} /> Guide
+              </button>
+            )}
           </div>
         )}
         <div className="tab-area">
@@ -155,6 +163,7 @@ export function App() {
                     sidebar: slot,
                     theme: cfg.theme,
                     openSettings: () => setSettingsOpen(true),
+                    openGuide: hasGuide(byId.get(id)!) ? () => setGuideFor(id) : undefined,
                     setup,
                   }}
                 />
@@ -177,6 +186,7 @@ export function App() {
           onClose={() => setSettingsOpen(false)}
         />
       )}
+      {guideFor && byId.get(guideFor) && <GuideDialog tab={byId.get(guideFor)!} onClose={() => setGuideFor(null)} />}
       {importOpen && (
         <ImportDialog
           cfg={cfg}

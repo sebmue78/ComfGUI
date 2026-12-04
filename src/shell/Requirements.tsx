@@ -36,7 +36,7 @@ export function useRequirementCheck(m: TabManifest | undefined, comfy: Comfy | n
   return check;
 }
 
-const gb = (n: number) => `${n.toFixed(1).replace(".", ",")} GB`;
+const gb = (n: number) => `${n.toFixed(1)} GB`;
 type Prog = { id: string; received: number; total: number | null; state: "running" | "done" | "error" | "skipped"; message?: string | null };
 
 export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; comfy: Comfy | null; info?: SystemInfo; gpu?: string; setup?: SetupInfo }) {
@@ -78,8 +78,8 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
           <span>
             {m.requires?.comfyui && (
               <>
-                ComfyUI ab {m.requires.comfyui}
-                {info?.version ? ` (verbunden: ${info.version})` : ""}.{" "}
+                ComfyUI {m.requires.comfyui} or newer
+                {info?.version ? ` (connected: ${info.version})` : ""}.{" "}
               </>
             )}
             {m.requires?.note}
@@ -88,7 +88,7 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
       )}
       {missingCore.length > 0 && (
         <div className="status-line">
-          <AlertCircle size={14} color="var(--warn)" /> ComfyUI kennt diese eingebauten Nodes nicht: {missingCore.join(", ")} – ComfyUI ist zu alt.
+          <AlertCircle size={14} color="var(--warn)" /> ComfyUI does not know these built-in nodes: {missingCore.join(", ")} – ComfyUI is too old.
         </div>
       )}
 
@@ -102,7 +102,7 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
                 <div>
                   <div>{n.name}</div>
                   <div className="sub">
-                    {n.licence} · ab {n.minVersion ?? "Version noch offen"} · <ExtLink href={n.source}>{n.source.replace(/^https:\/\//, "")}</ExtLink>
+                    {n.licence} · from {n.minVersion ?? "version not fixed yet"} · <ExtLink href={n.source}>{n.source.replace(/^https:\/\//, "")}</ExtLink>
                     {n.note ? ` · ${n.note}` : ""}
                   </div>
                 </div>
@@ -116,7 +116,7 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
 
       {req.models.length > 0 && (
         <>
-          <h3>Modelle</h3>
+          <h3>Models</h3>
           <div className="models">
             {req.models.map((x) => (
               <div className="model" key={`${x.folder}/${x.file}`}>
@@ -143,8 +143,8 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
             ))}
           </div>
           <div className="total">
-            <span>{req.models.length} Dateien</span>
-            <span>zusammen {gb(total)}</span>
+            <span>{req.models.length} files</span>
+            <span>{gb(total)} in total</span>
           </div>
         </>
       )}
@@ -158,10 +158,10 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
       )}
       {setup && check && missingPacks.length === 0 && missingModels.length === 0 && (req.packs.length > 0 || req.models.length > 0) && (
         <div className="status-line">
-          <Check size={14} color="var(--ok)" /> Alles da – der Tab kann laufen.
+          <Check size={14} color="var(--ok)" /> Everything is there – the tab can run.
         </div>
       )}
-      {setup && !check && (req.packs.length > 0 || req.models.length > 0) && <div className="status-line">Mit ComfyUI verbinden, um zu prüfen, was fehlt.</div>}
+      {setup && !check && (req.packs.length > 0 || req.models.length > 0) && <div className="status-line">Connect to ComfyUI to check what is missing.</div>}
 
       {!(setup && check && missingModels.length > 0) && <Licences m={m} models={req.models} />}
     </div>
@@ -177,10 +177,10 @@ function Licences({ m, models }: { m: TabManifest; models: TabModel[] }) {
   if (!list.length) return null;
   return (
     <>
-      <h3>Lizenzen</h3>
+      <h3>Licences</h3>
       {list.map((l) => (
         <div className="licence" key={l.id}>
-          <b>{l.name}.</b> {l.note} {l.url && <ExtLink href={l.url}>Bedingungen lesen</ExtLink>}
+          <b>{l.name}.</b> {l.note} {l.url && <ExtLink href={l.url}>Read the terms</ExtLink>}
         </div>
       ))}
     </>
@@ -221,44 +221,44 @@ function Install({ m, packs, models, setup, onDone }: { m: TabManifest; packs: N
 
   return (
     <div className="provision">
-      <h3>Fehlendes installieren</h3>
+      <h3>Install what's missing</h3>
       {packs.length > 0 && (
         <div className="licence warn">
-          <b>Custom Nodes sind ausführbarer Python-Code.</b> Geladen wird von den oben genannten Quellen nach <code>custom_nodes/</code>, danach ihre Python-Pakete mit uv.
-          ComfyUI startet dafür neu.
+          <b>Custom nodes are executable Python code.</b> They are downloaded from the sources listed above into <code>custom_nodes/</code>, then their Python
+          packages are installed with uv. ComfyUI restarts for this.
           <label className="check" style={{ marginTop: 8 }}>
             <input type="checkbox" checked={srcOk} onChange={(e) => setSrcOk(e.target.checked)} />
-            Ich vertraue diesen Quellen.
+            I trust these sources.
           </label>
           <div className="row" style={{ marginTop: 8 }}>
             <button className="btn primary small" disabled={!srcOk || !!busy} onClick={() => run("nodes")}>
-              {busy === "nodes" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} {packs.length} Node-Pack{packs.length > 1 ? "s" : ""} installieren
+              {busy === "nodes" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} Install {packs.length} node pack{packs.length > 1 ? "s" : ""}
             </button>
           </div>
         </div>
       )}
       {models.length > 0 && (
         <div className="licence">
-          <b>Lizenzen der fehlenden Modelle</b>
+          <b>Licences of the missing models</b>
           {lic.map((l) => (
             <div key={l.id} style={{ marginTop: 6 }}>
-              <b>{l.name}.</b> {l.note} {l.url && <ExtLink href={l.url}>Bedingungen lesen</ExtLink>}
+              <b>{l.name}.</b> {l.note} {l.url && <ExtLink href={l.url}>Read the terms</ExtLink>}
             </div>
           ))}
           <label className="check" style={{ marginTop: 8 }}>
             <input type="checkbox" checked={licOk} onChange={(e) => setLicOk(e.target.checked)} />
-            Ich habe die Lizenzbedingungen gelesen und bin für die Nutzung selbst verantwortlich.
+            I have read the licence terms and am responsible for how I use the models.
           </label>
           <div className="row" style={{ marginTop: 8 }}>
             <button className="btn primary small" disabled={!licOk || !!busy} onClick={() => run("models")}>
-              {busy === "models" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} {models.length} Modell{models.length > 1 ? "e" : ""} laden ({gb(size)})
+              {busy === "models" ? <Loader2 size={14} className="spin" /> : <Download size={14} />} Download {models.length} model{models.length > 1 ? "s" : ""} ({gb(size)})
             </button>
             {busy && (
               <button className="btn ghost small" onClick={() => host.invoke("assets_cancel")}>
-                <Square size={12} /> Abbrechen
+                <Square size={12} /> Cancel
               </button>
             )}
-            <span className="hint">Nach <code>models/</code> im Ressourcen-Ordner. Abgebrochene Downloads machen beim nächsten Mal weiter.</span>
+            <span className="hint">Into <code>models/</code> in the resource folder. Interrupted downloads resume next time.</span>
           </div>
         </div>
       )}
@@ -285,14 +285,14 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
 
   const commands = useMemo(() => {
     const lines: string[] = [];
-    if (setup.kind === "remote") lines.push("# auf dem Rechner mit ComfyUI, im Ordner über ComfyUI/ ausführen");
+    if (setup.kind === "remote") lines.push("# run on the computer with ComfyUI, in the folder above ComfyUI/");
     for (const p of packs) {
       const dest = at("custom_nodes", p.name);
       const hf = hfFolder(p.source);
       if (isGithub(p.source)) lines.push(`git clone ${p.source} "${dest}"`);
-      else if (hf) lines.push(`hf download ${hf[1]} --revision ${hf[2]} --include "${hf[3]}/*" --local-dir hf_tmp`, `# dann hf_tmp/${hf[3]} nach "${dest}" verschieben`);
-      else lines.push(`# ${p.name}: von ${p.source} nach "${dest}"`);
-      lines.push(`# danach mit dem Python dieses ComfyUI: python -m pip install -r "${at("custom_nodes", p.name, "requirements.txt")}"`);
+      else if (hf) lines.push(`hf download ${hf[1]} --revision ${hf[2]} --include "${hf[3]}/*" --local-dir hf_tmp`, `# then move hf_tmp/${hf[3]} to "${dest}"`);
+      else lines.push(`# ${p.name}: from ${p.source} to "${dest}"`);
+      lines.push(`# then, with this ComfyUI's Python: python -m pip install -r "${at("custom_nodes", p.name, "requirements.txt")}"`);
     }
     for (const x of models) lines.push(`curl -L -C - --create-dirs -o "${at("models", ...x.folder.split("/"), x.file)}" "${x.url}"`);
     return lines.join("\n");
@@ -301,11 +301,11 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
 
   return (
     <div className="provision">
-      <h3>So kommt das Fehlende in {setup.kind === "remote" ? "das entfernte" : "dein"} ComfyUI</h3>
+      <h3>How to add what's missing to {setup.kind === "remote" ? "the remote" : "your"} ComfyUI</h3>
       <p className="lead">
         {setup.kind === "remote"
-          ? "Die App verwaltet ein ComfyUI auf einem anderen Rechner nicht selbst. Diese Teile dort in den ComfyUI-Ordner legen und ComfyUI neu starten:"
-          : "Dieses ComfyUI gehört nicht der App, deshalb installiert sie dort nichts selbst. Diese Teile an die genannten Orte legen und ComfyUI neu starten:"}
+          ? "The app does not manage a ComfyUI on another computer. Put these parts into its ComfyUI folder there and restart ComfyUI:"
+          : "This ComfyUI does not belong to the app, so the app installs nothing into it. Put these parts in the places shown and restart ComfyUI:"}
       </p>
       <div className="models">
         {packs.map((p) => (
@@ -315,11 +315,11 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
               <div>{p.name}</div>
               <div className="name">{at("custom_nodes", p.name)}</div>
               <div className="sub">
-                Quelle: <ExtLink href={p.source}>{p.source.replace(/^https:\/\//, "")}</ExtLink>
-                {p.note ? ` · ${p.note}` : ""} · danach <code>requirements.txt</code> mit dem Python dieses ComfyUI installieren
+                Source: <ExtLink href={p.source}>{p.source.replace(/^https:\/\//, "")}</ExtLink>
+                {p.note ? ` · ${p.note}` : ""} · then install <code>requirements.txt</code> with this ComfyUI's Python
               </div>
             </div>
-            <span className="gb">Node-Pack</span>
+            <span className="gb">Node pack</span>
           </div>
         ))}
         {models.map((x) => (
@@ -329,7 +329,7 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
               <div>{x.label ?? x.file}</div>
               <div className="name">{at("models", ...x.folder.split("/"), x.file)}</div>
               <div className="sub">
-                <ExtLink href={x.url}>Direkt-Download</ExtLink>
+                <ExtLink href={x.url}>Direct download</ExtLink>
               </div>
             </div>
             <span className="gb">{gb(x.gb)}</span>
@@ -337,14 +337,14 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
         ))}
       </div>
       {setup.kind === "local" && models.length > 0 && (
-        <div className="status-line">Nutzt dein ComfyUI eine extra_model_paths.yaml, gehören die Modelle in den dort genannten Ordner mit demselben Unterordner.</div>
+        <div className="status-line">If your ComfyUI uses an extra_model_paths.yaml, the models go into the folder named there, with the same subfolder.</div>
       )}
       <Licences m={m} models={models} />
-      {lic.length > 0 && <div className="status-line">Mit dem Download bestätigst du, dass du die Lizenzbedingungen gelesen hast.</div>}
+      {lic.length > 0 && <div className="status-line">By downloading you confirm that you have read the licence terms.</div>}
       <pre className="log">{commands}</pre>
       <div className="row">
         <button className="btn ghost small" onClick={() => navigator.clipboard.writeText(commands).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)))}>
-          {copied ? <Check size={14} /> : <Copy size={14} />} Befehle kopieren
+          {copied ? <Check size={14} /> : <Copy size={14} />} Copy commands
         </button>
       </div>
     </div>

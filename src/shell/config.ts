@@ -75,7 +75,7 @@ export async function saveConfig(cfg: AppConfig): Promise<void> {
 export const backendUrl = (b: BackendConfig) => (b.kind === "remote" ? b.url : `http://127.0.0.1:${b.port}`);
 
 export const BACKEND_LABEL: Record<BackendKind, string> = {
-  managed: "Eigenes ComfyUI (Ressourcen-Ordner)",
-  local: "Vorhandenes ComfyUI auf diesem Rechner",
-  remote: "ComfyUI per Adresse (z. B. Rig im Netz)",
+  managed: "Own ComfyUI (resource folder)",
+  local: "Existing ComfyUI on this computer",
+  remote: "ComfyUI by address (e.g. a rig on the network)",
 };

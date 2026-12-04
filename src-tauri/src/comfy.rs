@@ -66,26 +66,26 @@ pub fn comfy_start(app: AppHandle, state: State<ComfyProcess>, spec: StartSpec) 
 
     let (comfy_dir, python, mut args) = match spec.kind.as_str() {
         "managed" => {
-            let res = PathBuf::from(spec.resource_dir.ok_or("Kein Ressourcen-Ordner gewählt")?);
+            let res = PathBuf::from(spec.resource_dir.ok_or("No resource folder chosen")?);
             let py = proc::venv_python(&res.join("python").join("venv"));
             // models, custom nodes, input/output and user data all come from the resource folder
             (res.join("comfyui"), py, vec!["--base-directory".to_string(), res.to_string_lossy().to_string()])
         }
         "local" => {
-            let dir = PathBuf::from(spec.comfy_dir.ok_or("Kein ComfyUI-Ordner gewählt")?);
+            let dir = PathBuf::from(spec.comfy_dir.ok_or("No ComfyUI folder chosen")?);
             let py = match spec.python.filter(|p| !p.trim().is_empty()) {
                 Some(p) => PathBuf::from(p),
-                None => crate::resources::find_python(&dir).ok_or("Neben diesem ComfyUI wurde kein Python gefunden. Bitte in den Einstellungen angeben.")?,
+                None => crate::resources::find_python(&dir).ok_or("No Python was found next to this ComfyUI. Please enter it in Settings.")?,
             };
             (dir, py, vec![])
         }
         k => return Err(format!("Unbekannte Art: {k}")),
     };
     if !comfy_dir.join("main.py").exists() {
-        return Err(format!("In {} liegt keine main.py.", comfy_dir.display()));
+        return Err(format!("There is no main.py in {}.", comfy_dir.display()));
     }
     if !python.exists() {
-        return Err(format!("Python nicht gefunden: {}", python.display()));
+        return Err(format!("Python not found: {}", python.display()));
     }
     args.extend(["--listen".into(), "127.0.0.1".into(), "--port".into(), spec.port.to_string(), "--enable-cors-header".into()]);
     args.extend(split_args(&spec.extra_args));
@@ -100,7 +100,7 @@ pub fn comfy_start(app: AppHandle, state: State<ComfyProcess>, spec: StartSpec) 
     let (child, _pumps) = proc::spawn_logged(&mut cmd, Arc::new(move |l| {
         let _ = a.emit("comfy-log", l);
     }))
-    .map_err(|e| format!("ComfyUI lässt sich nicht starten: {e}"))?;
+    .map_err(|e| format!("ComfyUI cannot be started: {e}"))?;
     *guard = Some(child);
     drop(guard);
 

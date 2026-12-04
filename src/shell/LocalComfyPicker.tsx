@@ -17,7 +17,7 @@ export function LocalComfyPicker({ value, onChange }: { value: BackendConfig; on
   }, [value.comfyDir]);
 
   const pick = async () => {
-    const dir = await host.pickFolder("ComfyUI-Ordner wählen (enthält main.py)", value.comfyDir);
+    const dir = await host.pickFolder("Choose the ComfyUI folder (contains main.py)", value.comfyDir);
     if (!dir) return;
     const d = await host.invoke<Detected>("comfy_detect", { dir }).catch(() => null);
     // the portable build is picked one level up: use the ComfyUI folder inside it
@@ -28,25 +28,25 @@ export function LocalComfyPicker({ value, onChange }: { value: BackendConfig; on
   return (
     <>
       <div className="conn">
-        <input className="field" readOnly value={value.comfyDir ?? ""} placeholder="ComfyUI-Ordner" />
+        <input className="field" readOnly value={value.comfyDir ?? ""} placeholder="ComfyUI folder" />
         <button className="btn ghost small" onClick={pick}>
-          <FolderOpen size={14} /> Wählen
+          <FolderOpen size={14} /> Choose
         </button>
       </div>
       {det && (
         <div className="status-line">
           {det.mainPy ? <Check size={14} color="var(--ok)" /> : <X size={14} color="var(--warn)" />}
           <span>
-            {det.mainPy ? `ComfyUI gefunden${det.version ? ` (Version ${det.version})` : ""}.` : "In diesem Ordner liegt keine main.py."}{" "}
-            {python ? <>Python: <code>{python}</code></> : "Kein Python gefunden – bitte unten angeben."}
+            {det.mainPy ? `ComfyUI found${det.version ? ` (version ${det.version})` : ""}.` : "There is no main.py in this folder."}{" "}
+            {python ? <>Python: <code>{python}</code></> : "No Python found – please enter it below."}
           </span>
         </div>
       )}
       <label className="fields">
         <span className="wide" style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 520 }}>
-          Python (leer = automatisch: venv, .venv oder python_embeded)
+          Python (empty = automatic: venv, .venv or python_embeded)
         </span>
-        <input className="field wide" value={value.python ?? ""} onChange={(e) => onChange({ ...value, python: e.target.value })} placeholder={det?.python ?? "Pfad zu python / python.exe"} />
+        <input className="field wide" value={value.python ?? ""} onChange={(e) => onChange({ ...value, python: e.target.value })} placeholder={det?.python ?? "Path to python / python.exe"} />
       </label>
     </>
   );

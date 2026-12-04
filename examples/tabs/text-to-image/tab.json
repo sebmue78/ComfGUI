@@ -1,18 +1,18 @@
 {
   "format": 1,
   "id": "CGUI.text-to-image",
-  "name": "Text zu Bild",
+  "name": "Text to image",
   "version": "0.1.0",
-  "description": "Beispiel für einen einfachen Tab: ein Bild aus einem Prompt mit SDXL. Zeigt, wie tab.json Eingaben eines ComfyUI-Graphen sichtbar macht.",
+  "description": "Example of a simple tab: an image from a prompt with SDXL. Shows how tab.json exposes inputs of a ComfyUI graph.",
   "icon": "image",
   "licence": "AGPL-3.0-only",
   "author": "ComfGUI",
   "ui": "simple",
-  "requires": { "comfyui": "0.3.0", "gpu": "any", "note": "Läuft auf NVIDIA, Apple Silicon und (langsam) CPU." },
+  "requires": { "comfyui": "0.3.0", "gpu": "any", "note": "Runs on NVIDIA, Apple Silicon and (slowly) CPU." },
   "licences": {
     "openrail": {
       "name": "CreativeML Open RAIL++-M",
-      "note": "Lizenz von Stable Diffusion XL. Nutzungsbeschränkungen im Lizenztext.",
+      "note": "Licence of Stable Diffusion XL. Use restrictions are in the licence text.",
       "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md"
     }
   },
@@ -32,14 +32,14 @@
   "workflows": [
     {
       "id": "t2i",
-      "label": "Text zu Bild",
+      "label": "Text to image",
       "graph": "graphs/t2i.json",
       "inputs": [
         { "id": "prompt", "label": "Prompt", "node": "6", "field": "text", "kind": "textarea", "default": "a quiet harbour at dawn, soft light, photograph" },
-        { "id": "negative", "label": "Negativ", "node": "7", "field": "text", "kind": "text", "default": "blurry, text, watermark" },
-        { "id": "width", "label": "Breite", "node": "5", "field": "width", "kind": "number", "default": 1024, "min": 512, "max": 2048, "step": 64 },
-        { "id": "height", "label": "Höhe", "node": "5", "field": "height", "kind": "number", "default": 1024, "min": 512, "max": 2048, "step": 64 },
-        { "id": "steps", "label": "Schritte", "node": "3", "field": "steps", "kind": "number", "default": 25, "min": 1, "max": 100 },
+        { "id": "negative", "label": "Negative", "node": "7", "field": "text", "kind": "text", "default": "blurry, text, watermark" },
+        { "id": "width", "label": "Width", "node": "5", "field": "width", "kind": "number", "default": 1024, "min": 512, "max": 2048, "step": 64 },
+        { "id": "height", "label": "Height", "node": "5", "field": "height", "kind": "number", "default": 1024, "min": 512, "max": 2048, "step": 64 },
+        { "id": "steps", "label": "Steps", "node": "3", "field": "steps", "kind": "number", "default": 25, "min": 1, "max": 100 },
         { "id": "seed", "label": "Seed", "node": "3", "field": "seed", "kind": "seed" }
       ]
     }

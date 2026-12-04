@@ -45,12 +45,12 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
       const graph = JSON.parse(await readTabFile(ctx.tab, wf.graph)) as Graph;
       for (const i of wf.inputs) {
         const node = graph[i.node];
-        if (!node) throw new Error(`Der Graph hat keinen Node ${i.node} (Eingabe „${i.label}“).`);
+        if (!node) throw new Error(`The graph has no node ${i.node} (input "${i.label}").`);
         let v = values[i.id];
         if (i.kind === "image") {
           if (!(v instanceof File)) {
             if (node.inputs[i.field] !== undefined) continue; // keep the graph's own image
-            throw new Error(`Bitte ein Bild für „${i.label}“ wählen.`);
+            throw new Error(`Please choose an image for "${i.label}".`);
           }
           v = await ctx.comfy.upload(v, `comfgui_${Date.now()}_${v.name.replace(/[^\w.-]/g, "_")}`);
         }
@@ -60,11 +60,11 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
       const files = await ctx.comfy.run(graph, wf.label || m.name, setProgress, abort.current.signal);
       const out = await Promise.all(files.filter((f) => f.type === "output").map(async (f) => ({ url: await ctx.comfy!.mediaUrl(f), kind: kindOf(f.filename), name: f.filename })));
       setResults(out);
-      if (!out.length) setError("Der Workflow ist durchgelaufen, hat aber nichts gespeichert (fehlt ein Save-Node?).");
+      if (!out.length) setError("The workflow finished but saved nothing (is a save node missing?).");
       // a fresh seed for the next run, like ComfyUI's "randomize"
       for (const i of wf.inputs) if (i.kind === "seed" && i.default === undefined) set(i.id, Math.floor(Math.random() * 2 ** 31));
     } catch (e) {
-      if ((e as Error).message !== "Abgebrochen") setError((e as Error).message);
+      if ((e as Error).message !== "Cancelled") setError((e as Error).message);
     } finally {
       setProgress(null);
     }
@@ -84,9 +84,9 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
           </div>
         )}
         <span className="spacer" />
-        {!ctx.comfy && <span className="pill demo">Nicht verbunden</span>}
-        {ctx.comfy && missing > 0 && <span className="pill warn">{missing} fehlt</span>}
-        <button className="icon-btn" title="Was der Tab braucht" onClick={() => setInfoOpen(true)}>
+        {!ctx.comfy && <span className="pill demo">Not connected</span>}
+        {ctx.comfy && missing > 0 && <span className="pill warn">{missing} missing</span>}
+        <button className="icon-btn" title="What this tab needs" onClick={() => setInfoOpen(true)}>
           <Info size={16} />
         </button>
       </div>
@@ -96,7 +96,7 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
           {results.length === 0 ? (
             <div className="hint-card">
               <b>{m.name}</b>
-              <span>{m.description ?? "Eingaben ausfüllen und ausführen."}</span>
+              <span>{m.description ?? "Fill in the inputs and run."}</span>
             </div>
           ) : (
             <div className={`grid n${Math.min(3, results.length)}`}>
@@ -124,7 +124,7 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
               <span className="bar">
                 <i style={{ width: `${(progress.value / Math.max(1, progress.max)) * 100}%` }} />
               </span>
-              <button className="icon-btn" onClick={() => abort.current?.abort()} title="Abbrechen">
+              <button className="icon-btn" onClick={() => abort.current?.abort()} title="Cancel">
                 <Square size={13} fill="currentColor" />
               </button>
             </div>
@@ -146,10 +146,10 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
             ))}
           </div>
           <div className="composer-row">
-            <span className="hint">{ctx.comfy ? (missing ? "In ComfyUI fehlt noch etwas – siehe Info." : "") : "Verbindung zu ComfyUI in den Einstellungen herstellen."}</span>
+            <span className="hint">{ctx.comfy ? (missing ? "Something is still missing in ComfyUI – see Info." : "") : "Connect to ComfyUI in Settings."}</span>
             <span className="spacer" />
             <button className="btn primary" disabled={!ctx.comfy || !!progress} onClick={run}>
-              <Play size={15} /> Ausführen
+              <Play size={15} /> Run
             </button>
           </div>
         </div>
@@ -162,7 +162,7 @@ export function SimpleTab({ ctx }: { ctx: TabContext }) {
               <h2>
                 {m.name} <small className="muted">{m.version}</small>
               </h2>
-              <button className="icon-btn" onClick={() => setInfoOpen(false)} aria-label="Schließen">
+              <button className="icon-btn" onClick={() => setInfoOpen(false)} aria-label="Close">
                 <X size={16} />
               </button>
             </div>
@@ -200,7 +200,7 @@ function Field({ input: i, value, onChange }: { input: TabInput; value: Value; o
               </>
             ) : (
               <>
-                <ImagePlus size={14} /> Bild wählen
+                <ImagePlus size={14} /> Choose image
               </>
             )}
           </button>
@@ -209,7 +209,7 @@ function Field({ input: i, value, onChange }: { input: TabInput; value: Value; o
       ) : i.kind === "seed" ? (
         <span className="row">
           <input className="field" type="number" value={Number(value ?? 0)} onChange={(e) => onChange(Number(e.target.value))} />
-          <button type="button" className="icon-btn" title="Neuer Seed" onClick={() => onChange(Math.floor(Math.random() * 2 ** 31))}>
+          <button type="button" className="icon-btn" title="New seed" onClick={() => onChange(Math.floor(Math.random() * 2 ** 31))}>
             <Dices size={15} />
           </button>
         </span>

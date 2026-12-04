@@ -52,7 +52,7 @@ type Report = Arc<dyn Fn(Progress) + Send + Sync>;
 /// A folder or file name that cannot climb out of its parent.
 fn safe_name(s: &str) -> Result<&str, String> {
     if s.is_empty() || s.contains(['/', '\\']) || s == "." || s == ".." || s.contains(':') {
-        return Err(format!("Ungültiger Name: {s}"));
+        return Err(format!("Invalid name: {s}"));
     }
     Ok(s)
 }
@@ -95,9 +95,9 @@ fn download(url: &str, dest: &Path, id: &str, report: &Report, cancelled: &Atomi
     let mut last = Instant::now();
     loop {
         if cancelled.load(Ordering::SeqCst) {
-            return Err("Abgebrochen".into());
+            return Err("Cancelled".into());
         }
-        let n = resp.read(&mut buf).map_err(|e| format!("Download unterbrochen – beim nächsten Versuch geht es hier weiter ({e})"))?;
+        let n = resp.read(&mut buf).map_err(|e| format!("Download interrupted – the next attempt continues from here ({e})"))?;
         if n == 0 {
             break;
         }
@@ -112,7 +112,7 @@ fn download(url: &str, dest: &Path, id: &str, report: &Report, cancelled: &Atomi
     drop(out);
     if let Some(t) = total {
         if received != t {
-            return Err(format!("Download unvollständig ({received} von {t} Bytes) – bitte erneut versuchen"));
+            return Err(format!("Download incomplete ({received} of {t} bytes) – please try again"));
         }
     }
     fs::rename(&part, dest).map_err(|e| e.to_string())?;
@@ -174,7 +174,7 @@ fn fetch_pack(source: &str, dest: &Path, id: &str, st: &Assets, log: &Log, repor
             return Ok(rev.unwrap_or_default());
         }
         let url = format!("https://github.com/{owner}/{repo}/archive/HEAD.zip");
-        log(format!("Git nicht gefunden – lade {url}"));
+        log(format!("Git not found – downloading {url}"));
         let mut resp = client()?.get(&url).send().and_then(|r| r.error_for_status()).map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
         let mut bytes = vec![];
         resp.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
@@ -189,14 +189,14 @@ fn fetch_pack(source: &str, dest: &Path, id: &str, st: &Assets, log: &Log, repor
             .send()
             .and_then(|r| r.error_for_status())
             .and_then(|r| r.json())
-            .map_err(|e| format!("Ordnerliste von Hugging Face nicht abrufbar: {e}"))?;
+            .map_err(|e| format!("Cannot fetch the folder list from Hugging Face: {e}"))?;
         let files: Vec<&str> = list.iter().filter(|e| e["type"] == "file").filter_map(|e| e["path"].as_str()).collect();
         if files.is_empty() {
-            return Err(format!("Im Ordner {folder} liegen keine Dateien."));
+            return Err(format!("The folder {folder} contains no files."));
         }
         let total: u64 = list.iter().filter(|e| e["type"] == "file").filter_map(|e| e["size"].as_u64()).sum();
         if total > 2_000_000_000 {
-            return Err(format!("Der Ordner ist {} GB groß – das ist kein Node-Pack.", total / 1_000_000_000));
+            return Err(format!("The folder is {} GB – that is not a node pack.", total / 1_000_000_000));
         }
         for path in files {
             let rel = path.strip_prefix(&format!("{folder}/")).unwrap_or(path);
@@ -211,14 +211,14 @@ fn fetch_pack(source: &str, dest: &Path, id: &str, st: &Assets, log: &Log, repor
         report(Progress { id: id.into(), received: total, total: Some(total), state: "running", message: None });
         return Ok(rev);
     }
-    Err(format!("Diese Quelle kann die App noch nicht laden: {source}"))
+    Err(format!("The app cannot download from this source yet: {source}"))
 }
 
 fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: Report) -> Result<(), String> {
     let p = Paths::new(res);
     let py = proc::venv_python(&p.venv);
     if !p.uv.exists() || !py.exists() {
-        return Err("Das eigene ComfyUI ist nicht vollständig installiert (uv oder Python fehlt).".into());
+        return Err("The app's own ComfyUI is not fully installed (uv or Python is missing).".into());
     }
     let mut failed = vec![];
     for pack in packs {
@@ -226,11 +226,11 @@ fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: 
         let name = safe_name(&pack.name)?;
         let dest = res.join("custom_nodes").join(name);
         if dest.exists() {
-            log(format!("{name}: schon vorhanden, übersprungen"));
-            report(Progress { id, received: 0, total: None, state: "skipped", message: Some("schon vorhanden".into()) });
+            log(format!("{name}: already there, skipped"));
+            report(Progress { id, received: 0, total: None, state: "skipped", message: Some("already there".into()) });
             continue;
         }
-        log(format!("── {name} von {}", pack.source));
+        log(format!("── {name} from {}", pack.source));
         report(Progress { id: id.clone(), received: 0, total: None, state: "running", message: None });
         let tmp = res.join("custom_nodes").join(format!(".{name}.download"));
         let _ = fs::remove_dir_all(&tmp);
@@ -238,7 +238,7 @@ fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: 
             fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
             let req = dest.join("requirements.txt");
             if req.exists() {
-                log(format!("{name}: requirements.txt mit uv"));
+                log(format!("{name}: requirements.txt with uv"));
                 let mut c = p.uv();
                 c.args(["pip", "install", "--python"]).arg(&py).arg("-r").arg(&req);
                 run_logged(&mut c, log.clone(), &st.current)?;
@@ -258,7 +258,7 @@ fn install_packs(res: &Path, packs: &[PackSpec], st: &Assets, log: Log, report: 
                 report(Progress { id, received: 0, total: None, state: "error", message: Some(e.clone()) });
                 failed.push(name.to_string());
                 if st.cancelled.load(Ordering::SeqCst) {
-                    return Err("Abgebrochen".into());
+                    return Err("Cancelled".into());
                 }
             }
         }
@@ -275,11 +275,11 @@ fn download_models(res: &Path, models: &[ModelSpec], st: &Assets, log: Log, repo
     for m in models {
         let folder: Vec<&str> = m.folder.split('/').collect();
         if folder.iter().any(|s| safe_name(s).is_err()) || safe_name(&m.file).is_err() || !m.url.starts_with("https://") {
-            return Err(format!("Ungültiges Modell: {}/{}", m.folder, m.file));
+            return Err(format!("Invalid model: {}/{}", m.folder, m.file));
         }
         let dest = folder.iter().fold(res.join("models"), |p, s| p.join(s)).join(&m.file);
         if dest.exists() {
-            report(Progress { id: m.file.clone(), received: 0, total: None, state: "skipped", message: Some("schon vorhanden".into()) });
+            report(Progress { id: m.file.clone(), received: 0, total: None, state: "skipped", message: Some("already there".into()) });
             continue;
         }
         log(format!("── {}/{}", m.folder, m.file));
@@ -289,7 +289,7 @@ fn download_models(res: &Path, models: &[ModelSpec], st: &Assets, log: Log, repo
             report(Progress { id: m.file.clone(), received: 0, total: None, state: "error", message: Some(e) });
             failed.push(m.file.clone());
             if st.cancelled.load(Ordering::SeqCst) {
-                return Err("Abgebrochen".into());
+                return Err("Cancelled".into());
             }
         }
     }
@@ -306,7 +306,7 @@ where
     F: FnOnce(&Assets, Log, Report) -> Result<(), String> + Send + 'static,
 {
     if st.running.swap(true, Ordering::SeqCst) {
-        return Err("Es läuft schon ein Download.".into());
+        return Err("A download is already running.".into());
     }
     st.cancelled.store(false, Ordering::SeqCst);
     let s2 = st.clone();

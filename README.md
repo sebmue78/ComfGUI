@@ -5,7 +5,7 @@ im Kokon-Stil bedienbar macht. ComfyUI läuft im Hintergrund – auf demselben R
 (z. B. einem Rechner mit großer NVIDIA-Karte) – und wird nur über seine API angesprochen.
 
 Erster Tab: **CGUI.replacer** – einen Frame mit Qwen Image 2.1 bearbeiten, H3 Ripple oder Viggle Remake übertragen
-die Änderung auf den ganzen Clip (siehe [tabs/replacer](tabs/replacer)).
+die Änderung auf den ganzen Clip (siehe [tabs/replacer](tabs/replacer), Anleitung: [GUIDE.md](tabs/replacer/GUIDE.md)).
 
 ## Starten
 
@@ -59,18 +59,19 @@ Ein Tab ist ein Ordner mit `tab.json` (Format in [src/shell/tabFormat.ts](src/sh
 | `tab.json` | ID `CGUI.<name>`, Name, Version, Anforderungen, Modelle (URL/Ordner/Größe/GPU-Profil), Node-Packs mit Quelle und Mindestversion, Lizenzen, bei einfachen Tabs die Workflows mit ihren sichtbaren Eingaben |
 | `graphs/` | ComfyUI-Graphen im API-Format |
 | `ui/` | nur bei Spezial-Tabs (eigene Oberfläche) – von außen noch nicht ladbar |
+| `GUIDE.md` | optional: Anleitung für Nutzer (Markdown, Englisch), in `tab.json` unter `"guide"` genannt; die App zeigt sie über den Knopf **Guide** in der Tab-Leiste |
 
 - **Einfache Tabs** (`"ui": "simple"`): Die App baut aus den markierten Eingaben (`node`, `field`, `kind`: text,
   textarea, number, seed, image, select, toggle) ein Formular, setzt die Werte in den Graphen und zeigt die Ergebnisse.
   Beispiel: [examples/tabs/text-to-image](examples/tabs/text-to-image).
 - **Spezial-Tabs** (`"ui": "builtin:<name>"`) bringen eine eigene Oberfläche mit, die in die App eingebaut ist – wie der Replacer.
 
-**Tab importieren** prüft `tab.json`, zeigt Node-Packs mit ihrer Quelle, Modelle und Lizenzen und kopiert den Ordner
+**Import tab** prüft `tab.json`, zeigt Node-Packs mit ihrer Quelle, Modelle und Lizenzen und kopiert den Ordner
 erst danach nach `tabs/`.
 
-**Was ein Tab braucht** (Info-Knopf im Tab, beim Replacer „Modelle & Nodes“) prüft gegen das verbundene ComfyUI, was fehlt:
+**Was ein Tab braucht** (Info-Knopf im Tab, beim Replacer „Models & nodes“) prüft gegen das verbundene ComfyUI, was fehlt:
 
-- **Eigenes ComfyUI:** „Fehlendes installieren“. Node-Packs kommen per Git (ohne Git als ZIP) oder – bei Quellen wie
+- **Eigenes ComfyUI:** „Install what's missing“. Node-Packs kommen per Git (ohne Git als ZIP) oder – bei Quellen wie
   `huggingface.co/<repo>/tree/<rev>/<ordner>` – nur als dieser eine Ordner nach `custom_nodes/`, danach ihre
   `requirements.txt` mit uv; ComfyUI startet neu. Modelle werden nach `models/<ordner>/` geladen, abgebrochene Downloads
   setzen fort. Vorher werden die Quellen und die Lizenzen bestätigt; die Bestätigungen stehen in `comfgui.json`.

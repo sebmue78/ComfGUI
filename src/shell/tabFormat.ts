@@ -2,6 +2,7 @@
 //   tab.json   – this manifest
 //   graphs/    – ComfyUI graphs in API format (simple tabs fill in the marked inputs)
 //   ui/        – only for special tabs with their own interface (not loadable from outside yet)
+//   GUIDE.md   – optional user guide (Markdown), named in "guide"; the shell shows it behind a help button
 // Built-in tabs (CGUI.replacer) ship with the app; imported tabs live in <resources>/tabs/<id>/.
 
 export type LicenceInfo = { name: string; note: string; url: string };
@@ -67,6 +68,7 @@ export type TabManifest = {
   coreClasses?: string[];
   workflows?: TabWorkflow[];
   credits?: string;
+  guide?: string; // relative path of a Markdown user guide in the tab folder, e.g. "GUIDE.md"
 };
 
 /** An installed tab as the shell sees it. */
@@ -74,36 +76,41 @@ export type InstalledTab = {
   manifest: TabManifest;
   source: "builtin" | "imported";
   dir?: string; // folder on disk (imported tabs)
-  files?: Record<string, string>; // browser fallback: graph files kept in memory
+  files?: Record<string, string>; // browser fallback: graph and guide files kept in memory
+  guideText?: string; // built-in tabs: the guide, bundled with the app
 };
 
 export const TAB_ID = /^CGUI\.[a-z0-9][a-z0-9_-]{0,47}$/;
 
-/** Check a tab.json; returns the manifest or a list of problems in plain German. */
+/** Check a tab.json; returns the manifest or a list of problems in plain English. */
 export function validateManifest(raw: unknown, files?: string[]): { manifest?: TabManifest; problems: string[] } {
   const problems: string[] = [];
-  if (!raw || typeof raw !== "object") return { problems: ["tab.json ist kein JSON-Objekt."] };
+  if (!raw || typeof raw !== "object") return { problems: ["tab.json is not a JSON object."] };
   const m = raw as Partial<TabManifest>;
-  if (m.format !== 1) problems.push(`Unbekanntes Format ${JSON.stringify(m.format)} – erwartet wird "format": 1.`);
-  if (typeof m.id !== "string" || !TAB_ID.test(m.id)) problems.push(`Die ID muss die Form CGUI.<name> haben (klein, ohne Leerzeichen), nicht ${JSON.stringify(m.id)}.`);
-  if (typeof m.name !== "string" || !m.name.trim()) problems.push("Es fehlt ein Name.");
-  if (typeof m.version !== "string" || !/^\d+\.\d+(\.\d+)?/.test(m.version)) problems.push("Es fehlt eine Version wie 1.0.0.");
+  if (m.format !== 1) problems.push(`Unknown format ${JSON.stringify(m.format)} – expected "format": 1.`);
+  if (typeof m.id !== "string" || !TAB_ID.test(m.id)) problems.push(`The ID must look like CGUI.<name> (lower case, no spaces), not ${JSON.stringify(m.id)}.`);
+  if (typeof m.name !== "string" || !m.name.trim()) problems.push("The name is missing.");
+  if (typeof m.version !== "string" || !/^\d+\.\d+(\.\d+)?/.test(m.version)) problems.push("A version like 1.0.0 is missing.");
   const ui = m.ui ?? "simple";
-  if (ui !== "simple" && ui !== "custom" && !/^builtin:[a-z0-9-]+$/.test(ui)) problems.push(`Unbekannte Oberfläche "${ui}".`);
+  if (ui !== "simple" && ui !== "custom" && !/^builtin:[a-z0-9-]+$/.test(ui)) problems.push(`Unknown interface "${ui}".`);
   if (ui === "simple") {
-    if (!Array.isArray(m.workflows) || m.workflows.length === 0) problems.push("Ein einfacher Tab braucht mindestens einen Eintrag unter workflows.");
+    if (!Array.isArray(m.workflows) || m.workflows.length === 0) problems.push("A simple tab needs at least one entry under workflows.");
     for (const w of m.workflows ?? []) {
       if (!w || typeof w.graph !== "string") {
-        problems.push("Jeder Workflow braucht eine Graph-Datei (graph).");
+        problems.push("Every workflow needs a graph file (graph).");
         continue;
       }
-      if (files && !files.includes(w.graph.replace(/\\/g, "/"))) problems.push(`Die Graph-Datei ${w.graph} fehlt im Ordner.`);
-      if (!Array.isArray(w.inputs)) problems.push(`Workflow ${w.id ?? w.graph}: inputs fehlt.`);
-      for (const i of w.inputs ?? []) if (!i.node || !i.field || !i.kind) problems.push(`Workflow ${w.id ?? w.graph}: Eingabe ${i.label ?? i.id ?? "?"} braucht node, field und kind.`);
+      if (files && !files.includes(w.graph.replace(/\\/g, "/"))) problems.push(`The graph file ${w.graph} is missing from the folder.`);
+      if (!Array.isArray(w.inputs)) problems.push(`Workflow ${w.id ?? w.graph}: inputs is missing.`);
+      for (const i of w.inputs ?? []) if (!i.node || !i.field || !i.kind) problems.push(`Workflow ${w.id ?? w.graph}: input ${i.label ?? i.id ?? "?"} needs node, field and kind.`);
     }
   }
-  for (const n of m.nodePacks ?? []) if (!n.source || !/^https:\/\//.test(n.source)) problems.push(`Node-Pack ${n.name ?? "?"}: Quelle muss eine https-Adresse sein.`);
-  for (const md of m.models ?? []) if (!md.file || !md.folder || !/^https:\/\//.test(md.url ?? "")) problems.push(`Modell ${md.file ?? "?"}: file, folder und eine https-URL sind nötig.`);
+  if (m.guide !== undefined) {
+    if (typeof m.guide !== "string" || !/\.md$/i.test(m.guide)) problems.push("guide must name a Markdown file (.md) in the tab folder.");
+    else if (files && !files.includes(m.guide.replace(/\\/g, "/"))) problems.push(`The guide ${m.guide} is missing from the folder.`);
+  }
+  for (const n of m.nodePacks ?? []) if (!n.source || !/^https:\/\//.test(n.source)) problems.push(`Node pack ${n.name ?? "?"}: the source must be an https address.`);
+  for (const md of m.models ?? []) if (!md.file || !md.folder || !/^https:\/\//.test(md.url ?? "")) problems.push(`Model ${md.file ?? "?"}: file, folder and an https URL are required.`);
   return problems.length ? { problems } : { manifest: { ...(m as TabManifest), ui }, problems };
 }
 

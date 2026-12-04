@@ -40,14 +40,14 @@ pub fn write_manifest(dir: &Path, patch: Value) -> Result<(), String> {
             obj.insert(k.clone(), v.clone());
         }
     }
-    fs::write(manifest_path(dir), serde_json::to_string_pretty(&m).unwrap()).map_err(|e| format!("comfgui.json lässt sich nicht schreiben: {e}"))
+    fs::write(manifest_path(dir), serde_json::to_string_pretty(&m).unwrap()).map_err(|e| format!("comfgui.json cannot be written: {e}"))
 }
 
 #[tauri::command]
 pub fn resources_init(dir: String) -> Result<(), String> {
     let dir = PathBuf::from(dir);
     for d in DIRS {
-        fs::create_dir_all(dir.join(d)).map_err(|e| format!("{} lässt sich nicht anlegen: {e}", dir.join(d).display()))?;
+        fs::create_dir_all(dir.join(d)).map_err(|e| format!("{} cannot be created: {e}", dir.join(d).display()))?;
     }
     if !manifest_path(&dir).exists() {
         write_manifest(&dir, json!({ "format": 1, "createdBy": "ComfGUI", "createdAt": crate::now_iso() }))?;

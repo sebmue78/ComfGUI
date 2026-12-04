@@ -15,7 +15,7 @@ type Props = {
 const CHOICES: { id: Choice; label: string }[] = [
   { id: "ripple", label: "H3 Ripple" },
   { id: "viggle", label: "Viggle Remake" },
-  { id: "both", label: "Beide vergleichen" },
+  { id: "both", label: "Compare both" },
 ];
 
 export function vigglePromptOf(p: Project) {
@@ -39,14 +39,14 @@ export function Composer({ p, busy, update, onEdit, onRender }: Props) {
   const steps = (
     <div className="steps">
       <button className={`${p.step === "edit" ? "on" : ""} ${editFresh ? "done" : ""}`} onClick={() => update({ step: "edit", view: editFresh ? "frame" : "original" })}>
-        <span className="n">1</span> Frame bearbeiten
+        <span className="n">1</span> Edit frame
       </button>
       <ArrowRight size={12} />
       <button className={p.step === "render" ? "on" : ""} disabled={!editFresh} onClick={() => update({ step: "render" })}>
-        <span className="n">2</span> Video rendern
+        <span className="n">2</span> Render video
       </button>
       <span className="spacer" style={{ flex: 1 }} />
-      {p.step === "edit" && p.edited && !editFresh && <span className="hint">Fenster oder Frame geändert – bitte neu bearbeiten</span>}
+      {p.step === "edit" && p.edited && !editFresh && <span className="hint">Window or frame changed – edit the frame again</span>}
     </div>
   );
 
@@ -66,7 +66,7 @@ export function Composer({ p, busy, update, onEdit, onRender }: Props) {
         <textarea
           className="prompt"
           rows={2}
-          placeholder="Was soll sich im markierten Frame ändern? z. B. „Change only the jacket colour to navy blue. Keep the person, pose, light and background.“"
+          placeholder="What should change in the marked frame? e.g. “Change only the jacket colour to navy blue. Keep the person, pose, light and background.”"
           value={p.instruction}
           onChange={(e) => update({ instruction: e.target.value })}
           onKeyDown={(e) => {
@@ -77,43 +77,43 @@ export function Composer({ p, busy, update, onEdit, onRender }: Props) {
           {p.reference ? (
             <span className="chip">
               <img src={p.reference.url} alt="" />
-              Referenzbild
-              <button onClick={() => update({ reference: undefined })} aria-label="Referenzbild entfernen">
+              Reference image
+              <button onClick={() => update({ reference: undefined })} aria-label="Remove reference image">
                 <X size={13} />
               </button>
             </span>
           ) : (
-            <button className="chip" onClick={() => refInput.current?.click()} title="Für Figuren- oder Outfit-Tausch: ein Bild der neuen Figur / des Outfits">
-              <ImagePlus size={14} /> Referenzbild <span className="muted">optional</span>
+            <button className="chip" onClick={() => refInput.current?.click()} title="For a character or outfit swap: a picture of the new character or outfit">
+              <ImagePlus size={14} /> Reference image <span className="muted">optional</span>
             </button>
           )}
           <input ref={refInput} type="file" accept="image/*" hidden onChange={(e) => setReference(e.target.files?.[0])} />
-          <label className="chip" title="Länge des Shot-Fensters. Viggle braucht 3,75–14,4 s.">
-            Fenster
+          <label className="chip" title="Length of the shot window. Viggle needs 3.75–14.4 s.">
+            Window
             <input type="range" min={0.5} max={Math.min(VIGGLE_MAX_FRAMES / FPS, p.duration)} step={1 / FPS} value={p.seconds} onChange={(e) => update({ seconds: +e.target.value })} />
-            <span className="muted">{(windowFrames(p) / FPS).toFixed(2).replace(".", ",")} s</span>
+            <span className="muted">{(windowFrames(p) / FPS).toFixed(2)} s</span>
           </label>
-          <label className="chip" title="Bildfläche, mit der H3 rendert. Wenig VRAM: bei 0,25 MP anfangen.">
-            Auflösung
+          <label className="chip" title="Picture area H3 renders at. Little VRAM: start at 0.25 MP.">
+            Resolution
             <select value={p.megapixels} onChange={(e) => update({ megapixels: +e.target.value })}>
-              <option value={0.25}>0,25 MP</option>
-              <option value={0.5}>0,5 MP</option>
+              <option value={0.25}>0.25 MP</option>
+              <option value={0.5}>0.5 MP</option>
               <option value={1}>1 MP</option>
             </select>
           </label>
           <span className="spacer" />
           {editFresh ? (
             <>
-              <button className="btn ghost" disabled={busy || !p.instruction.trim()} onClick={onEdit} title="Mit derselben Anweisung neu bearbeiten">
-                <Sparkles size={15} /> Neu
+              <button className="btn ghost" disabled={busy || !p.instruction.trim()} onClick={onEdit} title="Edit again with the same instruction">
+                <Sparkles size={15} /> Redo
               </button>
               <button className="btn primary" onClick={() => update({ step: "render" })}>
-                Weiter zum Video <ArrowRight size={15} />
+                Continue to video <ArrowRight size={15} />
               </button>
             </>
           ) : (
             <button className="btn primary" disabled={busy || !p.instruction.trim()} onClick={onEdit}>
-              <Sparkles size={15} /> Frame bearbeiten
+              <Sparkles size={15} /> Edit frame
             </button>
           )}
         </div>
@@ -133,42 +133,42 @@ export function Composer({ p, busy, update, onEdit, onRender }: Props) {
           ))}
         </div>
         <span className="hint" style={{ marginLeft: 6 }}>
-          {p.choice === "ripple" && "Am besten für Hintergrund, Outfit und Änderungen, bei denen Gesichter bleiben sollen."}
-          {p.choice === "viggle" && "Am besten für Figurentausch und Objekte, die durch Bewegung hindurch bleiben sollen."}
-          {p.choice === "both" && "Rendert beide nacheinander mit demselben Frame und zeigt sie nebeneinander."}
+          {p.choice === "ripple" && "Best for backgrounds, outfits and changes where faces should stay as they are."}
+          {p.choice === "viggle" && "Best for swapping a character and for objects that must hold up through motion."}
+          {p.choice === "both" && "Renders both one after the other from the same frame and shows them side by side."}
         </span>
       </div>
       {wantsViggle && (
         <>
           <div className="fields">
             <label>
-              Wer ist im Original zu sehen (Englisch)
+              Who is in the original
               <input className="field" value={p.viggle.original} placeholder="a man in a red shirt" onChange={(e) => update({ viggle: { ...p.viggle, original: e.target.value }, vigglePrompt: undefined })} />
             </label>
             <label>
-              Was passiert im Clip (optional)
+              What happens in the clip (optional)
               <input className="field" value={p.viggle.action} placeholder="walks across the meadow and waves" onChange={(e) => update({ viggle: { ...p.viggle, action: e.target.value }, vigglePrompt: undefined })} />
             </label>
             <label className="wide">
-              So sieht die neue Figur aus (wie im bearbeiteten Frame)
+              What the new character looks like (as in the edited frame)
               <input className="field" value={p.viggle.look} placeholder="a knight in silver armour with a blue cape and a plumed helmet" onChange={(e) => update({ viggle: { ...p.viggle, look: e.target.value }, vigglePrompt: undefined })} />
             </label>
           </div>
           <button className="hint" style={{ display: "inline-flex", alignItems: "center", gap: 4, alignSelf: "flex-start" }} onClick={() => setShowPrompt(!showPrompt)}>
-            {showPrompt ? <ChevronUp size={13} /> : <ChevronDown size={13} />} Viggle-Prompt (6 Abschnitte) {p.vigglePrompt ? "· von Hand geändert" : "· automatisch"}
+            {showPrompt ? <ChevronUp size={13} /> : <ChevronDown size={13} />} Viggle prompt (6 sections) {p.vigglePrompt ? "· edited by hand" : "· automatic"}
           </button>
           {showPrompt && <textarea className="field" value={vigglePromptOf(p)} onChange={(e) => update({ vigglePrompt: e.target.value })} />}
           {!viggleOk && (
             <span className="hint" style={{ color: "var(--warn)" }}>
-              Viggle braucht ein Fenster von {VIGGLE_MIN_FRAMES}–{VIGGLE_MAX_FRAMES} Frames (3,75–14,4 s). Jetzt: {windowFrames(p)} Frames – in Schritt 1 verlängern.
+              Viggle needs a window of {VIGGLE_MIN_FRAMES}–{VIGGLE_MAX_FRAMES} frames (3.75–14.4 s). Now: {windowFrames(p)} frames – lengthen it in step 1.
             </span>
           )}
         </>
       )}
       <div className="composer-row">
         {wantsViggle && (
-          <label className="chip" title="Viggle rendert auf festen Leinwänden: 832×480 oder 1280×736">
-            Viggle-Auflösung
+          <label className="chip" title="Viggle renders on fixed canvases: 832×480 or 1280×736">
+            Viggle resolution
             <select value={p.shortEdge} onChange={(e) => update({ shortEdge: +e.target.value as 480 | 736 })}>
               <option value={480}>480p</option>
               <option value={736}>736p</option>
@@ -176,16 +176,16 @@ export function Composer({ p, busy, update, onEdit, onRender }: Props) {
           </label>
         )}
         {wantsViggle && (
-          <button className="chip" onClick={() => update({ viggleSeed: Math.floor(Math.random() * 2 ** 31) })} title="Viggle mit neuem Seed rendern – Ripple bleibt fest, damit Bearbeitungen vergleichbar bleiben">
-            <Dices size={14} /> Neue Viggle-Variante
+          <button className="chip" onClick={() => update({ viggleSeed: Math.floor(Math.random() * 2 ** 31) })} title="Render Viggle with a new seed – Ripple keeps its seed so edits stay comparable">
+            <Dices size={14} /> New Viggle variant
           </button>
         )}
         {wantsViggle && p.shortEdge === 736 && windowFrames(p) > 124 && (
-          <span className="hint" style={{ color: "var(--warn)" }}>736p mit int8 auf 24 GB: höchstens 124 Frames</span>
+          <span className="hint" style={{ color: "var(--warn)" }}>736p with int8 on 24 GB: at most 124 frames</span>
         )}
         <span className="spacer" />
         <button className="btn primary" disabled={busy || !editFresh || (wantsViggle && !viggleOk)} onClick={onRender}>
-          <Clapperboard size={15} /> Video rendern
+          <Clapperboard size={15} /> Render video
         </button>
       </div>
     </div>

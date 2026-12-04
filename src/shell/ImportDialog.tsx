@@ -33,7 +33,7 @@ export function ImportDialog({ cfg, tabs, onClose, onInstalled, onRemoved }: Pro
   const choose = async () => {
     setError(null);
     if (!host.desktop) return dirInput.current?.click();
-    const dir = await host.pickFolder("Tab-Ordner wählen (mit tab.json)");
+    const dir = await host.pickFolder("Choose the tab folder (with tab.json)");
     if (!dir) return;
     setBusy(true);
     try {
@@ -62,22 +62,22 @@ export function ImportDialog({ cfg, tabs, onClose, onInstalled, onRemoved }: Pro
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" role="dialog" aria-label="Tab importieren">
+      <div className="dialog" role="dialog" aria-label="Import tab">
         <div className="head">
-          <h2>Tab importieren</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Schließen">
+          <h2>Import tab</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={16} />
           </button>
         </div>
 
         <section>
           <p className="lead">
-            Ein Tab ist ein Ordner mit <code>tab.json</code> und seinen Graphen. Er wird nach{" "}
-            <code>{cfg.resourceDir ? `${cfg.resourceDir}/tabs/` : "tabs/"}</code> kopiert.
+            A tab is a folder with a <code>tab.json</code> and its graphs. It is copied to{" "}
+            <code>{cfg.resourceDir ? `${cfg.resourceDir}/tabs/` : "tabs/"}</code>.
           </p>
           <div>
             <button className="btn ghost small" onClick={choose} disabled={busy}>
-              <FolderOpen size={14} /> Ordner wählen …
+              <FolderOpen size={14} /> Choose folder …
             </button>
           </div>
           <input
@@ -94,7 +94,7 @@ export function ImportDialog({ cfg, tabs, onClose, onInstalled, onRemoved }: Pro
           <div className="error">
             <AlertCircle size={15} />
             <div>
-              Dieser Ordner lässt sich nicht als Tab importieren:
+              This folder cannot be imported as a tab:
               <ul>
                 {ins.problems.map((p) => (
                   <li key={p}>{p}</li>
@@ -114,39 +114,39 @@ export function ImportDialog({ cfg, tabs, onClose, onInstalled, onRemoved }: Pro
                 {ins.manifest.id}
                 {ins.manifest.author ? ` · ${ins.manifest.author}` : ""}
                 {ins.manifest.licence ? ` · ${ins.manifest.licence}` : ""}
-                {` · ${ins.manifest.ui === "simple" ? `einfacher Tab, ${ins.manifest.workflows?.length ?? 0} Workflow(s)` : "eigene Oberfläche"}`}
+                {` · ${ins.manifest.ui === "simple" ? `simple tab, ${ins.manifest.workflows?.length ?? 0} workflow(s)` : "own interface"}`}
               </span>
               {ins.manifest.description && <span>{ins.manifest.description}</span>}
             </div>
             {existing && !clashesBuiltin && (
               <div className="status-line">
-                <AlertTriangle size={14} color="var(--warn)" /> Schon installiert in Version {existing.manifest.version} – wird ersetzt.
+                <AlertTriangle size={14} color="var(--warn)" /> Already installed in version {existing.manifest.version} – it will be replaced.
               </div>
             )}
             {clashesBuiltin && (
               <div className="error">
-                <AlertCircle size={15} /> {ins.manifest.id} ist ein eingebauter Tab und kann nicht ersetzt werden.
+                <AlertCircle size={15} /> {ins.manifest.id} is a built-in tab and cannot be replaced.
               </div>
             )}
             {builtinUiMissing && (
               <div className="error">
-                <AlertCircle size={15} /> Der Tab verlangt die eingebaute Oberfläche „{ins.manifest.ui}“, die es in dieser Version nicht gibt.
+                <AlertCircle size={15} /> The tab needs the built-in interface "{ins.manifest.ui}", which this version does not have.
               </div>
             )}
             <Requirements m={ins.manifest} comfy={null} />
             {hasNodes && (
               <div className="licence warn">
-                <b>Custom Nodes sind ausführbarer Python-Code.</b> Dieser Tab nennt die Quellen oben. ComfGUI installiert sie hier noch nicht – prüfe die Quellen, bevor du sie
-                in ComfyUI installierst.
+                <b>Custom nodes are executable Python code.</b> This tab names their sources above. ComfGUI does not install them at this point – check the
+                sources before you install them into ComfyUI.
                 <label className="check" style={{ marginTop: 8 }}>
                   <input type="checkbox" checked={trusted} onChange={(e) => setTrusted(e.target.checked)} />
-                  Ich habe die Quellen gesehen und vertraue diesem Tab.
+                  I have seen the sources and trust this tab.
                 </label>
               </div>
             )}
             <div>
               <button className="btn primary small" disabled={busy || clashesBuiltin || !!builtinUiMissing || (hasNodes && !trusted)} onClick={install}>
-                <PackagePlus size={14} /> {existing ? "Ersetzen" : "Importieren"}
+                <PackagePlus size={14} /> {existing ? "Replace" : "Import"}
               </button>
             </div>
           </section>
@@ -160,7 +160,7 @@ export function ImportDialog({ cfg, tabs, onClose, onInstalled, onRemoved }: Pro
 
         {imported.length > 0 && (
           <section>
-            <h3>Importierte Tabs</h3>
+            <h3>Imported tabs</h3>
             <div className="models">
               {imported.map((t) => (
                 <div className="model" key={t.manifest.id}>
@@ -173,7 +173,7 @@ export function ImportDialog({ cfg, tabs, onClose, onInstalled, onRemoved }: Pro
                   </div>
                   <button
                     className="icon-btn"
-                    title="Entfernen"
+                    title="Remove"
                     onClick={async () => {
                       await removeTab(t, cfg.resourceDir).catch((e) => setError(String(e)));
                       onRemoved();

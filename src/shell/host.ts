@@ -22,7 +22,7 @@ async function browserSocket(url: string, h: SocketHandlers): Promise<Socket> {
   const ws = new WebSocket(url);
   await new Promise<void>((res, rej) => {
     ws.onopen = () => res();
-    ws.onerror = () => rej(new Error("Keine Verbindung zu ComfyUI"));
+    ws.onerror = () => rej(new Error("No connection to ComfyUI"));
   });
   ws.onerror = h.onError;
   ws.onmessage = (ev) => typeof ev.data === "string" && h.onText(ev.data);
@@ -32,7 +32,7 @@ async function browserSocket(url: string, h: SocketHandlers): Promise<Socket> {
 async function desktopSocket(url: string, h: SocketHandlers): Promise<Socket> {
   const { default: TauriSocket } = await import("@tauri-apps/plugin-websocket");
   const ws = await TauriSocket.connect(url).catch(() => {
-    throw new Error("Keine Verbindung zu ComfyUI");
+    throw new Error("No connection to ComfyUI");
   });
   let open = true;
   ws.addListener((msg) => {
@@ -64,7 +64,7 @@ export const host = {
   },
 
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-    if (!desktop) return Promise.reject(new Error("Nur in der Desktop-App verfügbar"));
+    if (!desktop) return Promise.reject(new Error("Only available in the desktop app"));
     return tauriInvoke<T>(cmd, args);
   },
 
