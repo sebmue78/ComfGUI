@@ -133,3 +133,19 @@ export function versionAtLeast(have: string | undefined, want: string | undefine
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   return true;
 }
+
+/** Where the shell remembers which GPU profile a tab uses (the tab writes it when the user picks one). */
+export const profileKey = (tabId: string) => `comfgui.gpu.${tabId}`;
+
+/** The profile to set a tab up for: the one picked in the tab, else the tab's first. */
+export function profileOf(m: TabManifest): string | undefined {
+  const ids = (m.gpuProfiles ?? []).map((p) => p.id);
+  if (!ids.length) return undefined;
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(profileKey(m.id));
+  } catch {
+    /* storage blocked */
+  }
+  return stored && ids.includes(stored) ? stored : ids[0];
+}

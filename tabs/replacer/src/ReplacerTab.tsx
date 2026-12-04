@@ -14,6 +14,7 @@ import { TabSetup, type Settings } from "./components/TabSetup";
 import { Timeline } from "./components/Timeline";
 import { ComfyEngine, DemoEngine, grabFrame, type Engine, type ModelId } from "./lib/engine";
 import { FPS, gridFrames } from "./lib/manifest";
+import { profileKey } from "../../../src/shell/tabFormat";
 import { clamp, shotKey, windowFrames, type Project, type View } from "./lib/project";
 
 const SETTINGS_KEY = "comfgui.replacer";
@@ -63,6 +64,8 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      localStorage.setItem(profileKey(ctx.tab.manifest.id), settings.gpu); // the shell sets the tab up for this profile
+      window.dispatchEvent(new Event("comfgui-profile"));
     } catch {
       /* storage blocked */
     }

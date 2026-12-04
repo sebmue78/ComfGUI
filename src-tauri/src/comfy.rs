@@ -69,7 +69,12 @@ pub fn comfy_start(app: AppHandle, state: State<ComfyProcess>, spec: StartSpec) 
             let res = PathBuf::from(spec.resource_dir.ok_or("No resource folder chosen")?);
             let py = proc::venv_python(&res.join("python").join("venv"));
             // models, custom nodes, input/output and user data all come from the resource folder
-            (res.join("comfyui"), py, vec!["--base-directory".to_string(), res.to_string_lossy().to_string()])
+            let mut args = vec!["--base-directory".to_string(), res.to_string_lossy().to_string()];
+            // installed with the CPU-only PyTorch: ComfyUI would look for a GPU and stop
+            if crate::resources::read_manifest(&res)["torch"] == "cpu" && !spec.extra_args.contains("--cpu") {
+                args.push("--cpu".into());
+            }
+            (res.join("comfyui"), py, args)
         }
         "local" => {
             let dir = PathBuf::from(spec.comfy_dir.ok_or("No ComfyUI folder chosen")?);
