@@ -2,7 +2,7 @@
   "format": 1,
   "id": "CGUI.replacer",
   "name": "Replacer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Edit one frame with Qwen Image 2.1 – H3 Ripple or Viggle Remake carry the change through the whole clip.",
   "icon": "clapperboard",
   "licence": "AGPL-3.0-only",
@@ -54,8 +54,9 @@
   "nodePacks": [
     { "name": "ComfyUI-WepeNerd", "source": "https://github.com/WepeNerd/ComfyUI-WepeNerd", "minVersion": null, "licence": "MIT", "classes": ["WN_RippleClip", "WN_RippleApply", "WN_RippleOutput", "WN_VAEDeGrid"] },
     { "name": "ComfyUI-Viggle-Remake", "source": "https://huggingface.co/Viggle/Viggle-Remake/tree/main/comfyui/ComfyUI-Viggle-Remake", "minVersion": null, "licence": "MiniMax H3 Community License", "classes": ["RemakeConditioning", "RemakeNoise", "RemakeKeyframeUntil"], "note": "Download only this folder – never clone the repo (≈210 GB)." },
+    { "name": "H3-Optimizations", "source": "https://github.com/Zironic/H3-Optimizations", "minVersion": "0.4.0", "licence": "No licence stated in the repository", "classes": ["H3MemoryOptimization", "H3SparseAttention"], "note": "Lower VRAM for Ripple and Viggle, optional sparse attention. Needs ComfyUI 0.40 or newer." },
     { "name": "ComfyUI-GGUF", "source": "https://github.com/city96/ComfyUI-GGUF", "minVersion": null, "licence": "Apache-2.0", "classes": ["UnetLoaderGGUF"], "gpu": ["12gb"] }
   ],
   "coreClasses": ["TextEncodeQwenImage21", "CreateVideo", "SaveVideo", "ManualSigmas", "VAEDecodeAudio", "SamplerCustomAdvanced", "GetImageSize", "ImageScale"],
-  "credits": "Workflow idea: AmberNova Studio (\"Ripple vs Viggle\"). Graphs based on the MIT example from WepeNerd/ComfyUI-WepeNerd and the workflows from Viggle/Viggle-Remake."
+  "credits": "Workflow idea: AmberNova Studio (\"Ripple vs Viggle\"). Graphs based on the MIT example from WepeNerd/ComfyUI-WepeNerd and the workflows from Viggle/Viggle-Remake. H3 speed-up: Zironic/H3-Optimizations."
 }

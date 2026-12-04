@@ -7,7 +7,7 @@ import { Requirements } from "../../../../src/shell/Requirements";
 import { ExtLink } from "../../../../src/ui/ExtLink";
 import { GPU_PROFILES, MANIFEST, type GpuProfile } from "../lib/manifest";
 
-export type Settings = { gpu: GpuProfile; fastAttention: boolean };
+export type Settings = { gpu: GpuProfile; fastAttention: boolean; sparseAttention: boolean };
 
 type Props = {
   ctx: TabContext;
@@ -67,6 +67,10 @@ export function TabSetup({ ctx, settings, demo, onSettings, onClose }: Props) {
           <label className="check">
             <input type="checkbox" checked={settings.fastAttention} onChange={(e) => onSettings({ ...settings, fastAttention: e.target.checked })} />
             Fast INT8 attention for Ripple and Viggle (ComfyUI "comfy kitchen attention", experimental – not yet tested on a 3090)
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.sparseAttention} onChange={(e) => onSettings({ ...settings, sparseAttention: e.target.checked })} />
+            Faster rendering with sparse attention (H3-Optimizations, 15 %) – saves time, may change the result slightly
           </label>
         </section>
 

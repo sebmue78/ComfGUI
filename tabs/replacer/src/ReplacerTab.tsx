@@ -19,7 +19,7 @@ import { clamp, shotKey, windowFrames, type Project, type View } from "./lib/pro
 const SETTINGS_KEY = "comfgui.replacer";
 
 function loadSettings(): Settings {
-  const base: Settings = { gpu: "24gb", fastAttention: false };
+  const base: Settings = { gpu: "24gb", fastAttention: false, sparseAttention: false };
   try {
     // the prototype kept gpu/fastAttention together with the address under comfgui.settings
     const old = JSON.parse(localStorage.getItem("comfgui.settings") ?? "{}");
@@ -161,6 +161,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
             seed: p.seed,
             viggleSeed: p.viggleSeed,
             fastAttention: settings.fastAttention,
+            sparseAttention: settings.sparseAttention,
             viggle: { prompt: vigglePromptOf(p), shortEdge: p.shortEdge },
           },
           setProgress,
