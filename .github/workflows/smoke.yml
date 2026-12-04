@@ -21,6 +21,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npx tauri build --no-bundle
+      - run: npx tauri build --no-bundle --config src-tauri/tauri.smoke.json  # same window, plus a debugging port for the test
       - run: npm install --no-save playwright-core@1.49.1
       - run: node scripts/smoke-firstrun.mjs src-tauri/target/release/comfgui.exe D:\cgui-res

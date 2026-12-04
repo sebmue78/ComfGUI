@@ -6,10 +6,9 @@ import { chromium } from "playwright-core";
 
 const [exe, resDir] = process.argv.slice(2);
 const port = 9333;
-const app = spawn(exe, [], {
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
-  stdio: "inherit",
-});
+// the test build opens WebView2's debugging port (src-tauri/tauri.smoke.json)
+const app = spawn(exe, [], { stdio: "inherit" });
+app.on("exit", (code) => console.log(`app exited with ${code}`));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
 for (let i = 0; i < 60 && !browser; i++) {
