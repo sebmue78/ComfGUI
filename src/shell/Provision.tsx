@@ -1,6 +1,7 @@
 // Sets up every installed tab in the app's own ComfyUI: whatever a tab needs and the resource folder lacks is
 // installed without the user having to look for it. Node packs (with their Python packages) go in right away,
-// followed by one ComfyUI restart; models wait for the user to confirm their licences in the same dialog.
+// followed by one ComfyUI restart; models wait for the user to confirm their licences in the same dialog and
+// are followed by a restart too, so ComfyUI lists the new files for certain before the check runs again.
 // An existing or remote ComfyUI is not touched: there each tab's setup shows instructions instead.
 
 import { AlertCircle, Check, Download, Loader2, Square, X } from "lucide-react";
@@ -57,6 +58,8 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
   const [prog, setProg] = useState<Record<string, Prog>>({});
   const [line, setLine] = useState("");
   const [nonce, setNonce] = useState(0);
+  const [finished, setFinished] = useState(false); // a setup run ended and nothing is missing any more
+  const ran = useRef(false); // the dialog did something in this session (so "all set" is worth saying)
   const tries = useRef<Record<string, number>>({});
   const busy = phase === "nodes" || phase === "restarting" || phase === "models";
   const enabled = setup.canInstall && !!setup.resourceDir;
@@ -83,9 +86,17 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
       (n) => {
         if (!live) return;
         setNeeds(n);
+        if (!n.length && ran.current) {
+          ran.current = false;
+          setFinished(true);
+        }
         setPhase("idle");
       },
-      () => live && setPhase("idle"),
+      (e) => {
+        if (!live) return;
+        setError(`Cannot check what is missing: ${String((e as Error)?.message ?? e)}`);
+        setPhase("idle");
+      },
     );
     return () => {
       live = false;
@@ -111,6 +122,7 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
     setPhase("nodes");
     setOpen(true);
     setError(null);
+    ran.current = true;
     for (const p of pending) tries.current[p.name] = (tries.current[p.name] ?? 0) + 1;
     const failed = await host
       .invoke("nodes_install", {
@@ -147,18 +159,50 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
   const downloadModels = async () => {
     setPhase("models");
     setError(null);
+    ran.current = true;
+    let failed: string | null = null;
     try {
       const lic = licencesOf(needs);
       await host.invoke("licences_accept", { resourceDir: setup.resourceDir, licences: lic.map((l) => ({ name: l.name, url: l.url })) });
       await host.invoke("models_download", { resourceDir: setup.resourceDir, models: models.map((x) => ({ url: x.url, folder: x.folder, file: x.file })) });
     } catch (e) {
-      setError(String((e as Error)?.message ?? e));
+      failed = String((e as Error)?.message ?? e);
+    }
+    try {
+      if (failed !== "Cancelled") {
+        // a running ComfyUI does not always pick up new model files (seen on Windows): restart it, then check again
+        setPhase("restarting");
+        setLine("Restarting ComfyUI so it finds the new models …");
+        await setup.restartComfy();
+      }
+    } catch (e) {
+      failed ??= `ComfyUI did not restart: ${String((e as Error)?.message ?? e)}`;
     } finally {
+      if (failed) setError(failed);
+      setNeeds([]);
       setPhase("idle");
       setNonce((n) => n + 1);
     }
   };
 
+  if (enabled && finished && !needs.length && !busy && !error)
+    return (
+      <div className="scrim">
+        <div className="dialog provision-dialog" role="dialog" aria-label="Set up tabs">
+          <div className="head">
+            <h2>Set up tabs</h2>
+          </div>
+          <div className="status-line">
+            <Check size={14} color="var(--ok)" /> Everything is in place – {tabs.map((t) => t.manifest.name).join(", ")} can run now.
+          </div>
+          <div className="row">
+            <button className="btn primary" onClick={() => setFinished(false)}>
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   if (!enabled || (!needs.length && !busy && !error)) return null;
 
   const size = models.reduce((s, x) => s + (x.gb || 0), 0);
@@ -264,7 +308,7 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
             <div className="models">
               {models.map((x) => (
                 <div className="model" key={`${x.folder}/${x.file}`}>
-                  {mark(x.file, prog[x.file]?.state === "done")}
+                  {phase === "restarting" && prog[x.file]?.state === "done" ? <Loader2 size={14} className="spin" /> : mark(x.file, prog[x.file]?.state === "done")}
                   <div>
                     <div>{x.label ?? x.file}</div>
                     <div className="name">
@@ -281,6 +325,11 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
               <span>{models.length} files</span>
               <span>together {gb(size)}</span>
             </div>
+            {phase === "restarting" && !packs.length && (
+              <div className="status-line">
+                <Loader2 size={14} className="spin" /> {line}
+              </div>
+            )}
             {noNvidia && nvidiaTabs.length > 0 && (
               <div className="licence warn">
                 <b>{nvidiaTabs.join(", ")} need an NVIDIA GPU.</b> This ComfyUI reports {info.gpu}. The models can be downloaded here, but the tab will only run on

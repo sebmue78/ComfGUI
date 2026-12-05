@@ -4,7 +4,7 @@
 import type { Comfy, Progress } from "../../../../src/comfy/comfy";
 import { requirementsOf } from "../../../../src/shell/tabFormat";
 import { editFrameGraph, rippleGraph, viggleGraph, type Shot } from "./graphs";
-import { MANIFEST, type GpuProfile, type Names } from "./manifest";
+import { MANIFEST, modelsFor, type GpuProfile, type Names } from "./manifest";
 
 export type ModelId = "ripple" | "viggle";
 
@@ -36,16 +36,18 @@ export class ComfyEngine implements Engine {
   private checked = new Map<GpuProfile, Names>();
   constructor(private comfy: Comfy) {}
 
-  /** Once per GPU profile: stop early with a clear message if nodes or models are missing; learn sub-folder names. */
-  private async names(gpu: GpuProfile, needs: (file: string) => boolean): Promise<Names> {
-    if (!this.checked.has(gpu)) {
-      const r = await this.comfy.preflight(requirementsOf(MANIFEST, gpu));
-      if (r.missingClasses.length) throw new Error(`ComfyUI is missing nodes: ${r.missingClasses.join(", ")} – see Models & nodes`);
-      const missing = r.missingModels.filter(needs);
-      if (missing.length) throw new Error(`ComfyUI is missing models: ${missing.join(", ")} – see Models & nodes`);
-      this.checked.set(gpu, r.names);
-    }
-    return this.checked.get(gpu)!;
+  /** Before a step: stop early with a clear message if nodes or the step's models are missing; learn sub-folder names.
+   *  A profile that passed once is not asked again, unless the step needs a model that was missing then. */
+  private async names(gpu: GpuProfile, step: "qwen" | ModelId): Promise<Names> {
+    const used = modelsFor(gpu).filter((m) => m.usedBy.includes(step)).map((m) => m.file);
+    const cached = this.checked.get(gpu);
+    if (cached && used.every((f) => f in cached)) return cached;
+    const r = await this.comfy.preflight(requirementsOf(MANIFEST, gpu));
+    if (r.missingClasses.length) throw new Error(`ComfyUI is missing nodes: ${r.missingClasses.join(", ")} – see the tab's setup`);
+    const missing = r.missingModels.filter((f) => used.includes(f));
+    if (missing.length) throw new Error(`ComfyUI is missing models: ${missing.join(", ")} – see the tab's setup`);
+    this.checked.set(gpu, r.names);
+    return r.names;
   }
 
   private async video(file: File): Promise<string> {
@@ -61,11 +63,11 @@ export class ComfyEngine implements Engine {
     onProgress({ label: "Uploading video", value: 0, max: 1 });
     const shot = { ...i.shot, video: await this.video(i.file) };
     const reference = i.reference ? await this.comfy.upload(i.reference, `comfgui_ref_${Date.now()}.png`) : undefined;
-    const names = await this.names(i.gpu, () => false);
+    const names = await this.names(i.gpu, "qwen");
     const files = await this.comfy.run(editFrameGraph({ shot, gpu: i.gpu, names, instruction: i.instruction, reference, seed: i.seed }), "Editing frame (Qwen Image 2.1)", onProgress, signal);
     const edited = files.find((f) => f.filename.startsWith("frame_") && !f.filename.includes("original"));
     const original = files.find((f) => f.filename.includes("frame_original"));
-    if (!edited) throw new Error("ComfyUI returned no image");
+    if (!edited) throw new Error("ComfyUI finished without the edited image – the ComfyUI log (Settings) says why");
     return { url: await this.comfy.mediaUrl(edited), originalUrl: original && (await this.comfy.mediaUrl(original)), handle: edited };
   }
 
@@ -73,13 +75,13 @@ export class ComfyEngine implements Engine {
     const shot = { ...i.shot, video: await this.video(i.file) };
     const edited = await this.comfy.reuse(i.edited.handle as never, `comfgui_edited_${Date.now()}.png`);
     const label = i.model === "ripple" ? "H3 Ripple rendering" : "Viggle Remake rendering";
-    const names = await this.names(i.gpu, () => false);
+    const names = await this.names(i.gpu, i.model);
     const common = { shot, gpu: i.gpu, names, edited, fastAttention: i.fastAttention, sparseAttention: i.sparseAttention };
     const graph = i.model === "ripple" ? rippleGraph({ ...common, seed: i.seed }) : viggleGraph({ ...common, seed: i.viggleSeed, ...i.viggle! });
     const files = (await this.comfy.run(graph, label, onProgress, signal)).filter((f) => /\.(mp4|webm)$/i.test(f.filename));
     const shotFile = files.find((f) => !f.filename.includes("compare"));
     const compare = files.find((f) => f.filename.includes("compare"));
-    if (!shotFile) throw new Error("ComfyUI returned no video");
+    if (!shotFile) throw new Error("ComfyUI finished without a video – the ComfyUI log (Settings) says why");
     return { url: await this.comfy.mediaUrl(shotFile), compareUrl: compare && (await this.comfy.mediaUrl(compare)) };
   }
 }

@@ -132,7 +132,13 @@ export class Comfy {
         body: JSON.stringify({ prompt: graph, client_id: this.clientId }),
       });
       const j = await r.json();
-      if (!r.ok) throw new Error(j.error?.message ?? `ComfyUI rejected the workflow (${r.status})`);
+      if (!r.ok) throw new Error(describeRejection(j, `ComfyUI rejected the workflow (${r.status})`));
+      // ComfyUI runs the outputs that passed validation and only lists the others here: that is not a success
+      if (j.node_errors && Object.keys(j.node_errors).length) {
+        this.fetch("/queue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delete: [j.prompt_id] }) }).catch(() => {});
+        this.fetch("/interrupt", { method: "POST" }).catch(() => {});
+        throw new Error(describeRejection(j, "ComfyUI could not run part of the workflow"));
+      }
       promptId = j.prompt_id;
       onProgress({ label, value: 0, max: 1 });
       for (const t of early.splice(0)) await handle(t);
@@ -141,6 +147,21 @@ export class Comfy {
       ws.close();
     }
   }
+}
+
+type NodeErrors = Record<string, { class_type?: string; errors?: { message?: string; details?: string }[] }>;
+
+/** ComfyUI's validation answer as one readable line: "UNETLoader: Value not in list: unet_name: 'x' not in [...]". */
+export function describeRejection(j: { error?: { message?: string }; node_errors?: NodeErrors }, fallback: string): string {
+  const parts: string[] = [];
+  for (const n of Object.values(j.node_errors ?? {}))
+    for (const e of n.errors ?? []) {
+      const d = (e.details ?? "").replace(/ not in \[.*$/s, " is not there");
+      const line = `${n.class_type ?? "Node"}: ${e.message ?? "error"}${d ? ` (${d})` : ""}`;
+      if (!parts.includes(line)) parts.push(line);
+    }
+  const head = j.error?.message ?? fallback;
+  return parts.length ? `${head} – ${parts.slice(0, 4).join("; ")}${parts.length > 4 ? " …" : ""}` : head;
 }
 
 /** Every file in a history entry, whatever key the node used (images, gifs, videos, animated…). */
