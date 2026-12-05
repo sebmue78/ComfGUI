@@ -55,6 +55,11 @@ fn split_args(s: &str) -> Vec<String> {
     out
 }
 
+/// Whether this ComfyUI knows `--disable-comfy-compiler` (an unknown flag would stop it from starting).
+fn compiler_flag_known(comfy_dir: &std::path::Path) -> bool {
+    std::fs::read_to_string(comfy_dir.join("comfy").join("cli_args.py")).is_ok_and(|t| t.contains("\"--disable-comfy-compiler\""))
+}
+
 #[tauri::command]
 pub fn comfy_start(app: AppHandle, state: State<ComfyProcess>, spec: StartSpec) -> Result<(), String> {
     let mut guard = state.0.lock().unwrap();
@@ -73,6 +78,11 @@ pub fn comfy_start(app: AppHandle, state: State<ComfyProcess>, spec: StartSpec) 
             // installed with the CPU-only PyTorch: ComfyUI would look for a GPU and stop
             if crate::resources::read_manifest(&res)["torch"] == "cpu" && !spec.extra_args.contains("--cpu") {
                 args.push("--cpu".into());
+            }
+            // ComfyUI's new model compiler (comfy-aimdo malloc graphs) stopped the Replacer's H3 render with
+            // "aimdo memory compile error" (Windows test of 0.4.0): run without it where ComfyUI knows the flag
+            if compiler_flag_known(&res.join("comfyui")) && !spec.extra_args.contains("--disable-comfy-compiler") {
+                args.push("--disable-comfy-compiler".into());
             }
             (res.join("comfyui"), py, args)
         }

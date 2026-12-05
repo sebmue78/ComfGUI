@@ -78,6 +78,19 @@ fn with_token(url: &str, req: reqwest::blocking::RequestBuilder) -> reqwest::blo
     }
 }
 
+/// Rename `from` to `to`, retrying for a while: on Windows a virus scanner often holds a freshly written file.
+fn rename_retry(from: &Path, to: &Path) -> Result<(), String> {
+    let mut last = String::new();
+    for i in 0..40 {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = e.to_string(),
+        }
+        std::thread::sleep(Duration::from_millis(250 * (i + 1).min(8)));
+    }
+    Err(format!("The finished file cannot be renamed to {} ({last}). Another program (a virus scanner?) may be holding it – please try again.", to.display()))
+}
+
 /// Download `url` to `dest`, continuing a `.part` file left by an earlier attempt.
 fn download(url: &str, dest: &Path, id: &str, report: &Report, cancelled: &AtomicBool) -> Result<(), String> {
     if let Some(p) = dest.parent() {
@@ -89,7 +102,20 @@ fn download(url: &str, dest: &Path, id: &str, report: &Report, cancelled: &Atomi
     if have > 0 {
         req = req.header("Range", format!("bytes={have}-"));
     }
-    let mut resp = req.send().and_then(|r| r.error_for_status()).map_err(|e| format!("Download fehlgeschlagen ({url}): {e}"))?;
+    let resp = req.send().map_err(|e| format!("Download failed ({url}): {e}"))?;
+    if have > 0 && resp.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
+        // the .part file is already complete (an earlier attempt could not rename it): check its size and finish
+        let size = resp.headers().get("content-range").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|n| n.parse::<u64>().ok());
+        if size.map_or(true, |n| n == have) {
+            rename_retry(&part, dest)?;
+            report(Progress { id: id.into(), received: have, total: Some(have), state: "done", message: None });
+            return Ok(());
+        }
+        // something else is wrong with the leftover: start over
+        let _ = fs::remove_file(&part);
+        return download(url, dest, id, report, cancelled);
+    }
+    let mut resp = resp.error_for_status().map_err(|e| format!("Download failed ({url}): {e}"))?;
     let resumed = resp.status() == reqwest::StatusCode::PARTIAL_CONTENT;
     let start = if resumed { have } else { 0 };
     let total = resp.content_length().map(|n| n + start);
@@ -105,7 +131,7 @@ fn download(url: &str, dest: &Path, id: &str, report: &Report, cancelled: &Atomi
         if n == 0 {
             break;
         }
-        out.write_all(&buf[..n]).map_err(|e| format!("Schreiben fehlgeschlagen (Platte voll?): {e}"))?;
+        out.write_all(&buf[..n]).map_err(|e| format!("Writing failed (disk full?): {e}"))?;
         received += n as u64;
         if last.elapsed() > Duration::from_millis(400) {
             last = Instant::now();
@@ -119,7 +145,7 @@ fn download(url: &str, dest: &Path, id: &str, report: &Report, cancelled: &Atomi
             return Err(format!("Download incomplete ({received} of {t} bytes) – please try again"));
         }
     }
-    fs::rename(&part, dest).map_err(|e| e.to_string())?;
+    rename_retry(&part, dest)?;
     report(Progress { id: id.into(), received, total: Some(received), state: "done", message: None });
     Ok(())
 }
@@ -145,7 +171,7 @@ fn hf_folder(source: &str) -> Option<(String, String, String)> {
 }
 
 fn unzip_strip_top(bytes: Vec<u8>, dest: &Path) -> Result<(), String> {
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("ZIP defekt: {e}"))?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("Broken ZIP: {e}"))?;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
         let Some(path) = f.enclosed_name() else {
@@ -181,7 +207,7 @@ fn fetch_pack(source: &str, dest: &Path, id: &str, st: &Assets, log: &Log, repor
         }
         let url = format!("https://github.com/{owner}/{repo}/archive/HEAD.zip");
         log(format!("Git not found – downloading {url}"));
-        let mut resp = client()?.get(&url).send().and_then(|r| r.error_for_status()).map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+        let mut resp = client()?.get(&url).send().and_then(|r| r.error_for_status()).map_err(|e| format!("Download failed: {e}"))?;
         let mut bytes = vec![];
         resp.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
         fs::create_dir_all(dest).map_err(|e| e.to_string())?;
@@ -455,7 +481,7 @@ fn download_models(res: &Path, models: &[ModelSpec], st: &Assets, log: Log, repo
     if failed.is_empty() {
         Ok(())
     } else {
-        Err(format!("Nicht geladen: {}", failed.join(", ")))
+        Err(format!("Not downloaded: {}", failed.join(", ")))
     }
 }
 

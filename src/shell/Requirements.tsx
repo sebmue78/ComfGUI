@@ -209,7 +209,13 @@ function Install({ m, packs, models, setup, onDone }: { m: TabManifest; packs: N
         if (failed) throw failed;
       } else {
         await host.invoke("licences_accept", { resourceDir: setup.resourceDir, licences: lic.map((l) => ({ name: l.name, url: l.url })) });
-        await host.invoke("models_download", { resourceDir: setup.resourceDir, models: models.map((x) => ({ url: x.url, folder: x.folder, file: x.file })) });
+        const failed = await host.invoke("models_download", { resourceDir: setup.resourceDir, models: models.map((x) => ({ url: x.url, folder: x.folder, file: x.file })) }).then(
+          () => null,
+          (e) => e,
+        );
+        // a running ComfyUI does not always pick up new model files (seen on Windows)
+        if (String(failed) !== "Cancelled") await setup.restartComfy();
+        if (failed) throw failed;
       }
     } catch (e) {
       setError(String((e as Error)?.message ?? e));
