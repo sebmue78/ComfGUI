@@ -128,7 +128,8 @@ erst danach nach `tabs/`.
 ### Änderungen in 0.3 (H3 schneller)
 
 - Neues Node-Pack [Zironic/H3-Optimizations](https://github.com/Zironic/H3-Optimizations) (ab 0.4.0, ComfyUI ab 0.40):
-  **H3 Memory Optimization** ist in Ripple und Viggle immer aktiv (gleiche Rechnung, weniger VRAM).
+  **H3 Memory Optimization** (gleiche Rechnung, weniger VRAM). Seit 0.4.2 ein Schalter in der Einrichtung,
+  Standard aus: auf einer 3090 unter Windows brachte ihr nativer INT8-QKV-Pfad ComfyUI zum Absturz.
 - Optional in der Einrichtung: **Sparse Attention** (15 % Video-Attention, dichter Start) – schneller, kann das
   Ergebnis leicht verändern. Text-, Referenz- und Audio-Attention bleiben vollständig.
 - Geprüft und nicht übernommen: die eigenen Knoten von

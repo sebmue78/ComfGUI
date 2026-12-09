@@ -29,8 +29,11 @@ Open **Models & nodes** at the bottom of the Replacer's list in the sidebar:
 3. **Fast INT8 attention** is experimental. Leave it off unless you want to test it.
 4. **Faster rendering with sparse attention** makes Ripple and Viggle skip part of the video attention (15 %
    budget, fuller at the start). It saves time on longer shots but can change details or motion slightly; text,
-   reference and audio stay untouched. Leave it off for the most faithful result. Lower VRAM use from the
-   **H3-Optimizations** node pack is always on and does not change the result.
+   reference and audio stay untouched. Leave it off for the most faithful result.
+5. **Lower VRAM with H3 Memory Optimization** runs the same computation in smaller pieces. It is experimental and
+   off by default: on an RTX 3090 under Windows it crashed ComfyUI on the first render step. Only turn it on if
+   rendering runs out of VRAM without it. If ComfyUI stops while rendering, turn the experimental options off
+   again.
 
 You only need the models for the method you use: Qwen is always needed, then Ripple, Viggle or both.
 

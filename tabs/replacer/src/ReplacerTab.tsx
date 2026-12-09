@@ -20,7 +20,7 @@ import { clamp, shotKey, windowFrames, type Project, type View } from "./lib/pro
 const SETTINGS_KEY = "comfgui.replacer";
 
 function loadSettings(): Settings {
-  const base: Settings = { gpu: "24gb", fastAttention: false, sparseAttention: false };
+  const base: Settings = { gpu: "24gb", fastAttention: false, memoryOptimization: false, sparseAttention: false };
   try {
     // the prototype kept gpu/fastAttention together with the address under comfgui.settings
     const old = JSON.parse(localStorage.getItem("comfgui.settings") ?? "{}");
@@ -29,6 +29,18 @@ function loadSettings(): Settings {
   } catch {
     return base;
   }
+}
+
+/** ComfyUI went away mid-render: most likely a native crash. Name the experimental speed-ups that were on. */
+function connectionLostHint(s: Settings): string {
+  const on = [
+    s.fastAttention && "Fast INT8 attention",
+    s.memoryOptimization && "H3 Memory Optimization",
+    s.sparseAttention && "sparse attention",
+  ].filter(Boolean);
+  return on.length
+    ? `ComfyUI stopped while rendering – probably a crash. Turn off ${on.join(", ")} in the tab's setup and try again; the ComfyUI log (Settings) has the details.`
+    : "ComfyUI stopped while rendering – probably a crash or out of memory. The ComfyUI log (Settings) has the details.";
 }
 
 async function readVideo(file: File): Promise<{ duration: number; thumbs: string[] }> {
@@ -164,6 +176,7 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
             seed: p.seed,
             viggleSeed: p.viggleSeed,
             fastAttention: settings.fastAttention,
+            memoryOptimization: settings.memoryOptimization,
             sparseAttention: settings.sparseAttention,
             viggle: { prompt: vigglePromptOf(p), shortEdge: p.shortEdge },
           },
@@ -173,7 +186,8 @@ export default function ReplacerTab({ ctx }: { ctx: TabContext }) {
         setProjects((ps) => ps.map((x) => (x.id === id ? { ...x, results: { ...x.results, [model]: { ...r, key } }, view: models.length > 1 ? "compare" : model } : x)));
       }
     } catch (e) {
-      if ((e as Error).message !== "Cancelled") setError((e as Error).message);
+      const msg = (e as Error).message;
+      if (msg !== "Cancelled") setError(msg === "No connection to ComfyUI" ? connectionLostHint(settings) : msg);
     } finally {
       setProgress(null);
     }
