@@ -85,12 +85,15 @@ function h3Shared(o: Common): Graph {
   };
 }
 
-export type Speed = { fastAttention?: boolean; sparseAttention?: boolean };
+export type Speed = { fastAttention?: boolean; memoryOptimization?: boolean; sparseAttention?: boolean };
 
 /**
  * Model patches before sampling, in the order NoiraDEVILNodes' INT8 workflow uses:
  *   1. optional: ComfyUI's INT8 "comfy kitchen" attention (experimental, Nvidia/AMD) – AmberNova's file uses it
- *   2. always: Zironic's H3 Memory Optimization – same computation in smaller pieces, lower peak VRAM
+ *   2. optional: Zironic's H3 Memory Optimization – same computation in smaller pieces, lower peak VRAM.
+ *      Off by default since 0.4.2: on a 3090 (Windows, H3-Optimizations 0.4.0) its native INT8 streamed-QKV path
+ *      aborted the whole ComfyUI process on the first step ("Fatal Python error: Aborted" in qkv/int8.py
+ *      _carrier). A native abort cannot be caught, so the stock ComfyUI path is the safe default.
  *   3. optional: H3 Sparse Attention – skips part of the video-to-video attention (default 15 % budget with a
  *      denser start); faster, but can change the result. Text, reference and audio attention stay dense.
  * H3-Optimizations works with standard LoRA patches (LoraLoaderModelOnly) and pruned checkpoints and passes
@@ -103,21 +106,23 @@ function speedUp(g: Graph, from: Link, s: Speed): Link {
     g.attn = { class_type: "ModelAttentionBackend", inputs: { model: m, attention: "comfy kitchen attention" } };
     m = ["attn", 0];
   }
-  g.h3_memory = {
-    class_type: "H3MemoryOptimization",
-    inputs: {
-      model: m,
-      fused_qkv: "auto",
-      mlp_memory: "auto",
-      chunk_rows: 4096,
-      preserve_precision: true,
-      precision_mode: "Auto",
-      qkv_streaming_mode: "Auto",
-      embedding_memory_mode: "Auto",
-      kitchen_v_memory_mode: "Standard",
-    },
-  };
-  m = ["h3_memory", 0];
+  if (s.memoryOptimization) {
+    g.h3_memory = {
+      class_type: "H3MemoryOptimization",
+      inputs: {
+        model: m,
+        fused_qkv: "auto",
+        mlp_memory: "auto",
+        chunk_rows: 4096,
+        preserve_precision: true,
+        precision_mode: "Auto",
+        qkv_streaming_mode: "Auto",
+        embedding_memory_mode: "Auto",
+        kitchen_v_memory_mode: "Standard",
+      },
+    };
+    m = ["h3_memory", 0];
+  }
   if (s.sparseAttention) {
     g.h3_sparse = { class_type: "H3SparseAttention", inputs: { model: m, video_budget: 0.15, denser_early_late_steps: true } };
     m = ["h3_sparse", 0];

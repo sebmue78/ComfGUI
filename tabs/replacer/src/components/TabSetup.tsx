@@ -7,7 +7,7 @@ import { Requirements } from "../../../../src/shell/Requirements";
 import { ExtLink } from "../../../../src/ui/ExtLink";
 import { GPU_PROFILES, MANIFEST, type GpuProfile } from "../lib/manifest";
 
-export type Settings = { gpu: GpuProfile; fastAttention: boolean; sparseAttention: boolean };
+export type Settings = { gpu: GpuProfile; fastAttention: boolean; memoryOptimization: boolean; sparseAttention: boolean };
 
 type Props = {
   ctx: TabContext;
@@ -67,6 +67,10 @@ export function TabSetup({ ctx, settings, demo, onSettings, onClose }: Props) {
           <label className="check">
             <input type="checkbox" checked={settings.fastAttention} onChange={(e) => onSettings({ ...settings, fastAttention: e.target.checked })} />
             Fast INT8 attention for Ripple and Viggle (ComfyUI "comfy kitchen attention", experimental – not yet tested on a 3090)
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.memoryOptimization} onChange={(e) => onSettings({ ...settings, memoryOptimization: e.target.checked })} />
+            Lower VRAM with H3 Memory Optimization (H3-Optimizations, experimental – crashed ComfyUI on a 3090 under Windows)
           </label>
           <label className="check">
             <input type="checkbox" checked={settings.sparseAttention} onChange={(e) => onSettings({ ...settings, sparseAttention: e.target.checked })} />

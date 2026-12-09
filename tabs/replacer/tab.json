@@ -54,7 +54,7 @@
   "nodePacks": [
     { "name": "ComfyUI-WepeNerd", "source": "https://github.com/WepeNerd/ComfyUI-WepeNerd", "minVersion": null, "licence": "MIT", "classes": ["WN_RippleClip", "WN_RippleApply", "WN_RippleOutput", "WN_VAEDeGrid"] },
     { "name": "ComfyUI-Viggle-Remake", "source": "https://huggingface.co/Viggle/Viggle-Remake/tree/main/comfyui/ComfyUI-Viggle-Remake", "minVersion": null, "licence": "MiniMax H3 Community License", "classes": ["RemakeConditioning", "RemakeNoise", "RemakeKeyframeUntil"], "note": "Download only this folder – never clone the repo (≈210 GB)." },
-    { "name": "H3-Optimizations", "source": "https://github.com/Zironic/H3-Optimizations", "minVersion": "0.4.0", "licence": "No licence stated in the repository", "classes": ["H3MemoryOptimization", "H3SparseAttention"], "note": "Lower VRAM for Ripple and Viggle, optional sparse attention. Needs ComfyUI 0.40 or newer." },
+    { "name": "H3-Optimizations", "source": "https://github.com/Zironic/H3-Optimizations", "minVersion": "0.4.0", "licence": "No licence stated in the repository", "classes": ["H3MemoryOptimization", "H3SparseAttention"], "note": "Optional lower VRAM and sparse attention for Ripple and Viggle (both off by default). Needs ComfyUI 0.40 or newer." },
     { "name": "ComfyUI-GGUF", "source": "https://github.com/city96/ComfyUI-GGUF", "minVersion": null, "licence": "Apache-2.0", "classes": ["UnetLoaderGGUF"], "gpu": ["12gb"] }
   ],
   "coreClasses": ["TextEncodeQwenImage21", "CreateVideo", "SaveVideo", "ManualSigmas", "VAEDecodeAudio", "SamplerCustomAdvanced", "GetImageSize", "ImageScale"],

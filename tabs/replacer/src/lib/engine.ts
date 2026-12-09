@@ -19,6 +19,7 @@ export type RenderInput = {
   seed: number;
   viggleSeed: number;
   fastAttention: boolean;
+  memoryOptimization: boolean;
   sparseAttention: boolean;
   viggle?: { prompt: string; shortEdge: 480 | 736 };
 };
@@ -76,7 +77,7 @@ export class ComfyEngine implements Engine {
     const edited = await this.comfy.reuse(i.edited.handle as never, `comfgui_edited_${Date.now()}.png`);
     const label = i.model === "ripple" ? "H3 Ripple rendering" : "Viggle Remake rendering";
     const names = await this.names(i.gpu, i.model);
-    const common = { shot, gpu: i.gpu, names, edited, fastAttention: i.fastAttention, sparseAttention: i.sparseAttention };
+    const common = { shot, gpu: i.gpu, names, edited, fastAttention: i.fastAttention, memoryOptimization: i.memoryOptimization, sparseAttention: i.sparseAttention };
     const graph = i.model === "ripple" ? rippleGraph({ ...common, seed: i.seed }) : viggleGraph({ ...common, seed: i.viggleSeed, ...i.viggle! });
     const files = (await this.comfy.run(graph, label, onProgress, signal)).filter((f) => /\.(mp4|webm)$/i.test(f.filename));
     const shotFile = files.find((f) => !f.filename.includes("compare"));
