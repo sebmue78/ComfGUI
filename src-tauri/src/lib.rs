@@ -7,6 +7,7 @@ mod install;
 mod proc;
 mod resources;
 mod tabs;
+mod update;
 
 use serde_json::Value;
 use std::fs;
@@ -66,6 +67,9 @@ pub fn run() {
             comfy::comfy_running,
             install::install_comfy,
             install::install_cancel,
+            update::comfy_update_info,
+            update::comfy_update,
+            update::comfy_rollback,
             assets::nodes_install,
             assets::models_download,
             assets::assets_cancel,
