@@ -19,9 +19,9 @@ pub const PYTHON_VERSION: &str = "3.13";
 
 #[derive(Default)]
 pub struct Installer {
-    running: AtomicBool,
-    cancelled: AtomicBool,
-    current: Mutex<Option<u32>>,
+    pub(crate) running: AtomicBool,
+    pub(crate) cancelled: AtomicBool,
+    pub(crate) current: Mutex<Option<u32>>,
 }
 
 #[derive(Serialize, Clone)]
@@ -77,7 +77,7 @@ pub fn torch_index(torch: &str) -> Option<String> {
 }
 
 /// The newest release tag (vX.Y.Z): from git if it is there, else from GitHub's API.
-fn latest_tag(log: &dyn Fn(String)) -> Result<String, String> {
+pub(crate) fn latest_tag(log: &dyn Fn(String)) -> Result<String, String> {
     if proc::available("git") {
         let out = proc::command("git").args(["ls-remote", "--tags", "--refs", COMFY_REPO]).output().map_err(|e| e.to_string())?;
         let mut best: Option<(Vec<u32>, String)> = None;
@@ -162,7 +162,7 @@ fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Without git: the release as ZIP, unpacked without its top folder.
-fn download_zip(tag: &str, dest: &Path, log: &dyn Fn(String)) -> Result<(), String> {
+pub(crate) fn download_zip(tag: &str, dest: &Path, log: &dyn Fn(String)) -> Result<(), String> {
     let url = format!("https://codeload.github.com/comfyanonymous/ComfyUI/zip/refs/tags/{tag}");
     log(format!("Downloading {url}"));
     let bytes = get_bytes(&url)?;

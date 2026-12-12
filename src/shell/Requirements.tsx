@@ -80,6 +80,7 @@ export function Requirements({ m, comfy, info, gpu, setup }: { m: TabManifest; c
               <>
                 ComfyUI {m.requires.comfyui} or newer
                 {info?.version ? ` (connected: ${info.version})` : ""}.{" "}
+                {versionOk === false && (setup?.canInstall ? "Update it under Settings → ComfyUI. " : "Update this ComfyUI first. ")}
               </>
             )}
             {m.requires?.note}

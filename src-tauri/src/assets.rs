@@ -296,13 +296,13 @@ fn deps_file(dir: &Path) -> Option<PathBuf> {
     text.contains("dependencies").then_some(py)
 }
 
-fn freeze(p: &Paths, py: &Path) -> Option<String> {
+pub(crate) fn freeze(p: &Paths, py: &Path) -> Option<String> {
     let out = p.uv().args(["pip", "freeze", "--python"]).arg(py).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).to_string())
 }
 
 /// torch, torchvision, torchaudio pins from a `pip freeze`.
-fn torch_pins(freeze: &str) -> Vec<String> {
+pub(crate) fn torch_pins(freeze: &str) -> Vec<String> {
     freeze.lines().map(str::trim).filter(|l| ["torch==", "torchvision==", "torchaudio=="].iter().any(|p| l.starts_with(p))).map(str::to_string).collect()
 }
 

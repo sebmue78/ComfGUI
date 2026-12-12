@@ -7,6 +7,7 @@ import { ExtLink } from "../ui/ExtLink";
 import type { Backend } from "./backend";
 import { BACKEND_LABEL, type AppConfig, type BackendConfig, type BackendKind } from "./config";
 import { host } from "./host";
+import { ComfyUpdate } from "./ComfyUpdate";
 import { LocalComfyPicker } from "./LocalComfyPicker";
 
 type Props = {
@@ -123,6 +124,8 @@ export function SettingsDialog({ cfg, backend, onChange, onRerunSetup, onClose }
               {backend.state === "error" && (backend.error ?? "ComfyUI is not running.")}
             </span>
           </div>
+
+          {host.desktop && !dirty && cfg.backend.kind === "managed" && cfg.resourceDir && <ComfyUpdate resourceDir={cfg.resourceDir} backend={backend} />}
 
           {backend.canManage && (
             <>
