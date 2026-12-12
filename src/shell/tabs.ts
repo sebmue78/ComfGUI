@@ -4,6 +4,8 @@
 import { lazy, type ComponentType } from "react";
 import replacerManifest from "../../tabs/replacer/tab.json";
 import replacerGuide from "../../tabs/replacer/GUIDE.md?raw";
+import ideogramManifest from "../../tabs/ideogram/tab.json";
+import ideogramGuide from "../../tabs/ideogram/GUIDE.md?raw";
 import type { TabContext } from "./tabContext";
 import { validateManifest, type InstalledTab, type TabManifest } from "./tabFormat";
 import { host } from "./host";
@@ -11,9 +13,13 @@ import { host } from "./host";
 /** Special tabs whose interface is compiled into the app. */
 export const BUILTIN_UI: Record<string, ComponentType<{ ctx: TabContext }>> = {
   replacer: lazy(() => import("../../tabs/replacer/src/ReplacerTab")),
+  ideogram: lazy(() => import("../../tabs/ideogram/src/IdeogramTab")),
 };
 
-export const BUILTIN_TABS: InstalledTab[] = [{ manifest: replacerManifest as unknown as TabManifest, source: "builtin", guideText: replacerGuide }];
+export const BUILTIN_TABS: InstalledTab[] = [
+  { manifest: replacerManifest as unknown as TabManifest, source: "builtin", guideText: replacerGuide },
+  { manifest: ideogramManifest as unknown as TabManifest, source: "builtin", guideText: ideogramGuide },
+];
 
 const BROWSER_KEY = "comfgui.tabs";
 

@@ -6,6 +6,8 @@ im Kokon-Stil bedienbar macht. ComfyUI läuft im Hintergrund – auf demselben R
 
 Erster Tab: **CGUI.replacer** – einen Frame mit Qwen Image 2.1 bearbeiten, H3 Ripple oder Viggle Remake übertragen
 die Änderung auf den ganzen Clip (siehe [tabs/replacer](tabs/replacer), Anleitung: [GUIDE.md](tabs/replacer/GUIDE.md)).
+Zweiter Tab: **CGUI.ideogram** – Bilder mit Ideogram 4.6 Dev erzeugen und bearbeiten (bis zu drei Bilder, optional
+Maske per Wort über SAM3; siehe [tabs/ideogram](tabs/ideogram), Anleitung: [GUIDE.md](tabs/ideogram/GUIDE.md)).
 
 ## Starten
 
@@ -89,6 +91,7 @@ erst danach nach `tabs/`.
 | `src/comfy/comfy.ts` | ComfyUI-Client: Upload, `/prompt`, WebSocket-Fortschritt, `/history`, Preflight über `/object_info` und `/models` |
 | `src-tauri/` | Rust: Einstellungen, Ressourcen-Ordner, Installation mit uv, ComfyUI starten/beenden, Tabs auf der Platte |
 | `tabs/replacer/` | CGUI.replacer: `tab.json` und seine Oberfläche |
+| `tabs/ideogram/` | CGUI.ideogram: `tab.json`, Graphen und Oberfläche |
 | `examples/tabs/` | Beispiel-Tabs zum Importieren |
 
 ## Offen (nächste Schritte)
