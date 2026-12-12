@@ -128,7 +128,7 @@ export function Provision({ tabs, comfy, info, setup }: { tabs: InstalledTab[]; 
       .invoke("nodes_install", {
         resourceDir: setup.resourceDir,
         // repair: ComfyUI does not know these nodes, so a folder that is already there gets its dependencies again
-        packs: pending.map((p) => ({ name: p.name, source: p.source, minVersion: p.minVersion, repair: true })),
+        packs: pending.map((p) => ({ name: p.name, source: p.source, minVersion: p.minVersion, repair: true, packages: p.packages ?? [] })),
       })
       .then(
         () => null,

@@ -37,6 +37,9 @@ pub struct PackSpec {
     /// The folder is there but ComfyUI does not know its nodes: install its dependencies again.
     #[serde(default)]
     repair: bool,
+    /// Python packages the pack needs beyond its requirements (PEP 508, markers allowed, e.g. "triton-windows; sys_platform == 'win32'").
+    #[serde(default)]
+    packages: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -303,19 +306,30 @@ pub(crate) fn torch_pins(freeze: &str) -> Vec<String> {
     freeze.lines().map(str::trim).filter(|l| ["torch==", "torchvision==", "torchaudio=="].iter().any(|p| l.starts_with(p))).map(str::to_string).collect()
 }
 
-/// Install a pack's dependencies; if that changed PyTorch, put the build from the install back.
-fn install_deps(res: &Path, dir: &Path, name: &str, st: &Assets, log: &Log) -> Result<(), String> {
-    let Some(file) = deps_file(dir) else {
+/// Install a pack's dependencies (its requirements, then the extra packages tab.json names); if that changed
+/// PyTorch, put the build from the install back.
+fn install_deps(res: &Path, dir: &Path, name: &str, extra: &[String], st: &Assets, log: &Log) -> Result<(), String> {
+    let file = deps_file(dir);
+    if file.is_none() && extra.is_empty() {
         log(format!("{name}: no Python dependencies"));
         return Ok(());
-    };
+    }
     let p = Paths::new(res);
     let py = proc::venv_python(&p.venv);
     let before = freeze(&p, &py).map(|f| torch_pins(&f)).unwrap_or_default();
-    log(format!("{name}: {} with uv", file.file_name().unwrap_or_default().to_string_lossy()));
-    let mut c = p.uv();
-    c.args(["pip", "install", "--python"]).arg(&py).arg("-r").arg(&file);
-    let r = run_logged(&mut c, log.clone(), &st.current);
+    let mut r = Ok(());
+    if let Some(file) = &file {
+        log(format!("{name}: {} with uv", file.file_name().unwrap_or_default().to_string_lossy()));
+        let mut c = p.uv();
+        c.args(["pip", "install", "--python"]).arg(&py).arg("-r").arg(file);
+        r = run_logged(&mut c, log.clone(), &st.current);
+    }
+    if r.is_ok() && !extra.is_empty() {
+        log(format!("{name}: extra packages {}", extra.join(", ")));
+        let mut c = p.uv();
+        c.args(["pip", "install", "--python"]).arg(&py).args(extra);
+        r = run_logged(&mut c, log.clone(), &st.current);
+    }
     let after = freeze(&p, &py).map(|f| torch_pins(&f)).unwrap_or_default();
     if !before.is_empty() && before != after {
         log(format!("{name} changed PyTorch – restoring {}", before.join(", ")));
@@ -387,7 +401,7 @@ fn install_one(res: &Path, pack: &PackSpec, name: &str, st: &Assets, log: &Log, 
     if action == PackAction::Repair {
         log(format!("── {name}: ComfyUI did not load it – installing its dependencies again"));
         report(Progress { id: name.into(), received: 0, total: None, state: "running", message: None });
-        install_deps(res, &dest, name, st, log)?;
+        install_deps(res, &dest, name, &pack.packages, st, log)?;
         return Ok("done");
     }
     log(match &action {
@@ -408,7 +422,7 @@ fn install_one(res: &Path, pack: &PackSpec, name: &str, st: &Assets, log: &Log, 
         PackAction::Update(_) => Some(snapshot_pack(res, &dest, name)?),
         _ => None,
     };
-    let r = fs::rename(&tmp, &dest).map_err(|e| e.to_string()).and_then(|_| install_deps(res, &dest, name, st, log)).and_then(|_| remember_pack(res, name, &pack.source, &rev));
+    let r = fs::rename(&tmp, &dest).map_err(|e| e.to_string()).and_then(|_| install_deps(res, &dest, name, &pack.packages, st, log)).and_then(|_| remember_pack(res, name, &pack.source, &rev));
     if let Err(e) = r {
         let _ = fs::remove_dir_all(&tmp);
         if let Some(snap) = snap {
@@ -593,7 +607,7 @@ mod tests {
     fn actions() {
         let d = tmp_dir("action");
         let dest = d.join("Pack");
-        let spec = |min: Option<&str>, repair| PackSpec { name: "Pack".into(), source: "https://github.com/a/b".into(), min_version: min.map(str::to_string), repair };
+        let spec = |min: Option<&str>, repair| PackSpec { name: "Pack".into(), source: "https://github.com/a/b".into(), min_version: min.map(str::to_string), repair, packages: vec![] };
         assert_eq!(pack_action(&dest, &spec(Some("1.0"), true)), PackAction::Install);
         fs::create_dir_all(&dest).unwrap();
         assert_eq!(pack_action(&dest, &spec(None, false)), PackAction::Skip);
@@ -639,7 +653,7 @@ mod tests {
         let st = Assets::default();
         let log: Log = Arc::new(|l| println!("{l}"));
         let report: Report = Arc::new(|p| println!("  {} {} {:?}", p.id, p.state, p.message));
-        let pack = |name: &str, source: &str, min: Option<&str>, repair| PackSpec { name: name.into(), source: source.into(), min_version: min.map(str::to_string), repair };
+        let pack = |name: &str, source: &str, min: Option<&str>, repair| PackSpec { name: name.into(), source: source.into(), min_version: min.map(str::to_string), repair, packages: vec![] };
         let wn = "https://github.com/WepeNerd/ComfyUI-WepeNerd";
         let h3 = "https://github.com/Zironic/H3-Optimizations";
         install_packs(&res, &[pack("ComfyUI-WepeNerd", wn, None, true), pack("H3-Optimizations", h3, Some("0.4.0"), true)], &st, log.clone(), report.clone()).unwrap();
@@ -666,12 +680,13 @@ mod tests {
         let log: Log = Arc::new(|l| println!("{l}"));
         let report: Report = Arc::new(|p| println!("  {} {} {:?} {}", p.id, p.state, p.total, p.received));
         let packs = vec![
-            PackSpec { name: "ComfyUI-GGUF".into(), source: "https://github.com/city96/ComfyUI-GGUF".into(), min_version: None, repair: false },
+            PackSpec { name: "ComfyUI-GGUF".into(), source: "https://github.com/city96/ComfyUI-GGUF".into(), min_version: None, repair: false, packages: vec![] },
             PackSpec {
                 name: "ComfyUI-Viggle-Remake".into(),
                 source: "https://huggingface.co/Viggle/Viggle-Remake/tree/main/comfyui/ComfyUI-Viggle-Remake".into(),
                 min_version: None,
                 repair: false,
+                packages: vec![],
             },
         ];
         install_packs(&res, &packs, &st, log.clone(), report.clone()).unwrap();

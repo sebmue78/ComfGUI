@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "CGUI.ideogram",
+  "name": "Ideogram",
+  "version": "0.1.0",
+  "description": "Create and edit images with Ideogram 4.6 Dev – one sentence per change, up to three images, an optional mask from a word.",
+  "icon": "image",
+  "licence": "AGPL-3.0-only",
+  "ui": "builtin:ideogram",
+  "guide": "GUIDE.md",
+  "requires": {
+    "comfyui": "0.48.0",
+    "gpu": "any",
+    "minVramGb": 24,
+    "note": "ComfyUI 0.48 or newer (the Ideogram 4.6 nodes are part of ComfyUI from that version). The int8 files fit a 24 GB NVIDIA card; the bf16 files need about 40 GB, e.g. a Mac with plenty of memory."
+  },
+  "gpuProfiles": [
+    { "id": "int8", "label": "24 GB (int8)", "hint": "RTX 3090 / 4090 and similar: int8 transformer and text encoder, about 20 GB to download" },
+    { "id": "bf16", "label": "40 GB+ (bf16)", "hint": "Full precision: about 37 GB to download, for large cards or a Mac with 64 GB or more" }
+  ],
+  "licences": {
+    "ideogram": {
+      "name": "Ideogram Non-Commercial Model Agreement",
+      "note": "Commercial use only while your (and your affiliates') total yearly revenue is below US$1 million; never as a hosted service or API. You own your outputs, but may not use them to train competing models. The repository is gated: accept the terms on Hugging Face and set HF_TOKEN before the app downloads.",
+      "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev"
+    },
+    "qwen3vl": {
+      "name": "Qwen3-VL – Apache-2.0",
+      "note": "The text encoder Ideogram 4.6 reads prompts with (Comfy-Org repack of Qwen3-VL-8B-Instruct).",
+      "url": "https://huggingface.co/Comfy-Org/Qwen3-VL"
+    },
+    "flux2-vae": {
+      "name": "FLUX.2 VAE – Apache-2.0",
+      "note": "Black Forest Labs' FLUX.2 autoencoder, which Ideogram 4.6 uses (Comfy-Org repack).",
+      "url": "https://huggingface.co/Comfy-Org/flux2-dev"
+    }
+  },
+  "models": [
+    { "role": "model", "label": "Ideogram 4.6 Dev", "file": "ideogram_4.6_int8_convrot.safetensors", "folder": "diffusion_models", "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_int8_convrot.safetensors", "gb": 9.56, "licence": "ideogram", "gpu": ["int8"] },
+    { "role": "model", "label": "Ideogram 4.6 Dev", "file": "ideogram_4.6_bf16.safetensors", "folder": "diffusion_models", "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/diffusion_models/ideogram_4.6_bf16.safetensors", "gb": 18.58, "licence": "ideogram", "gpu": ["bf16"] },
+    { "role": "text_encoder", "label": "Qwen3-VL 8B text encoder", "file": "qwen3vl_8b_int8_convrot.safetensors", "folder": "text_encoders", "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors", "gb": 9.35, "licence": "qwen3vl", "gpu": ["int8"] },
+    { "role": "text_encoder", "label": "Qwen3-VL 8B text encoder", "file": "qwen3vl_8b_bf16.safetensors", "folder": "text_encoders", "url": "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_8b_bf16.safetensors", "gb": 17.5, "licence": "qwen3vl", "gpu": ["bf16"] },
+    { "role": "magic_lora", "label": "Magic prompt LoRA", "file": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "folder": "loras", "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy/resolve/main/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", "gb": 0.86, "licence": "ideogram" },
+    { "role": "vae", "label": "FLUX.2 VAE", "file": "flux2-vae.safetensors", "folder": "vae", "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors", "gb": 0.34, "licence": "flux2-vae" }
+  ],
+  "nodePacks": [
+    { "name": "ComfyUI-RMBG", "source": "https://github.com/1038lab/ComfyUI-RMBG", "minVersion": "3.5.1", "licence": "GPL-3.0", "classes": ["SAM3Segment"], "packages": ["triton-windows; sys_platform == 'win32'"], "note": "Only for \"Only change\" (a mask from a word). SAM3 needs Triton and so an NVIDIA GPU: on Windows the app adds triton-windows, on a Mac the mask is not available. Downloads the SAM3 model (Meta's SAM License) into models/sam3 on first use. Without the pack the tab still works, only the mask is unavailable." }
+  ],
+  "coreClasses": ["Ideogram4Scheduler", "Ideogram46MagicPrompt", "Ideogram46Snapback", "ReferenceMultiLatent", "EmptyFlux2LatentImage", "SamplerCustomAdvanced", "BasicGuider", "RandomNoise", "KSamplerSelect", "PreviewAny"],
+  "credits": "Built after Ideogram's official ComfyUI templates (Ideogram 4.6: Text to Image / Image Edit) and the chapter ideas of the \"Ideogram 4.6 all in one\" tutorial workflow; the graphs are this tab's own."
+}

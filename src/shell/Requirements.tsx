@@ -202,7 +202,7 @@ function Install({ m, packs, models, setup, onDone }: { m: TabManifest; packs: N
     setError(null);
     try {
       if (what === "nodes") {
-        const failed = await host.invoke("nodes_install", { resourceDir: setup.resourceDir, packs: packs.map((p) => ({ name: p.name, source: p.source, minVersion: p.minVersion, repair: true })) }).then(
+        const failed = await host.invoke("nodes_install", { resourceDir: setup.resourceDir, packs: packs.map((p) => ({ name: p.name, source: p.source, minVersion: p.minVersion, repair: true, packages: p.packages ?? [] })) }).then(
           () => null,
           (e) => e,
         );
@@ -300,6 +300,7 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
       else if (hf) lines.push(`hf download ${hf[1]} --revision ${hf[2]} --include "${hf[3]}/*" --local-dir hf_tmp`, `# then move hf_tmp/${hf[3]} to "${dest}"`);
       else lines.push(`# ${p.name}: from ${p.source} to "${dest}"`);
       lines.push(`# then, with this ComfyUI's Python: python -m pip install -r "${at("custom_nodes", p.name, "requirements.txt")}" (a pack with only a pyproject.toml: the packages under dependencies there)`);
+      if (p.packages?.length) lines.push(`# and: python -m pip install ${p.packages.map((x) => `"${x}"`).join(" ")}`);
     }
     for (const x of models) lines.push(`curl -L -C - --create-dirs -o "${at("models", ...x.folder.split("/"), x.file)}" "${x.url}"`);
     return lines.join("\n");
@@ -323,7 +324,8 @@ function Instructions({ m, packs, models, setup }: { m: TabManifest; packs: Node
               <div className="name">{at("custom_nodes", p.name)}</div>
               <div className="sub">
                 Source: <ExtLink href={p.source}>{p.source.replace(/^https:\/\//, "")}</ExtLink>
-                {p.note ? ` · ${p.note}` : ""} · then install <code>requirements.txt</code> with this ComfyUI's Python
+                {p.note ? ` · ${p.note}` : ""} · then install <code>requirements.txt</code>
+                {p.packages?.length ? <> and <code>{p.packages.join(", ")}</code></> : null} with this ComfyUI's Python
               </div>
             </div>
             <span className="gb">Node pack</span>

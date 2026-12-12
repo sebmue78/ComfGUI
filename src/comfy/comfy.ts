@@ -93,11 +93,23 @@ export class Comfy {
 
   /** Queue a graph and resolve with its output files once it has run. */
   async run(graph: Graph, label: string, onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<OutputFile[]> {
+    return collectOutputs(await this.execute(graph, label, onProgress, signal));
+  }
+
+  /** Like run, plus the text that nodes such as PreviewAny show, by node id. */
+  async runWithText(graph: Graph, label: string, onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<{ files: OutputFile[]; texts: Record<string, string> }> {
+    const outputs = await this.execute(graph, label, onProgress, signal);
+    const texts: Record<string, string> = {};
+    for (const [id, out] of Object.entries(outputs)) if (Array.isArray(out.text)) texts[id] = out.text.join("\n");
+    return { files: collectOutputs(outputs), texts };
+  }
+
+  private async execute(graph: Graph, label: string, onProgress: (p: Progress) => void, signal?: AbortSignal): Promise<Outputs> {
     let promptId: string | null = null;
     const nodes = Object.keys(graph).length;
     let done = 0;
-    let settle!: { resolve: (f: OutputFile[]) => void; reject: (e: Error) => void };
-    const result = new Promise<OutputFile[]>((resolve, reject) => (settle = { resolve, reject }));
+    let settle!: { resolve: (o: Outputs) => void; reject: (e: Error) => void };
+    const result = new Promise<Outputs>((resolve, reject) => (settle = { resolve, reject }));
 
     const early: string[] = []; // messages that arrive before /prompt has answered with the id
     const handle = async (text: string) => {
@@ -111,7 +123,7 @@ export class Comfy {
         else if (msg.type === "execution_success" || (msg.type === "executing" && d.node === null)) {
           try {
             const h = await (await this.fetch(`/history/${promptId}`)).json();
-            settle.resolve(collectOutputs(h[promptId]?.outputs ?? {}));
+            settle.resolve(h[promptId]?.outputs ?? {});
           } catch (e) {
             settle.reject(e as Error);
           }
@@ -164,8 +176,10 @@ export function describeRejection(j: { error?: { message?: string }; node_errors
   return parts.length ? `${head} – ${parts.slice(0, 4).join("; ")}${parts.length > 4 ? " …" : ""}` : head;
 }
 
+type Outputs = Record<string, Record<string, unknown>>;
+
 /** Every file in a history entry, whatever key the node used (images, gifs, videos, animated…). */
-function collectOutputs(outputs: Record<string, Record<string, unknown>>): OutputFile[] {
+function collectOutputs(outputs: Outputs): OutputFile[] {
   const files: OutputFile[] = [];
   for (const out of Object.values(outputs))
     for (const v of Object.values(out))

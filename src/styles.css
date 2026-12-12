@@ -344,3 +344,14 @@ textarea.field.plain { font-family: inherit; font-size: 13px; min-height: 70px; 
 .dialog.guide .md > h1:first-child { display: none; } /* the dialog head already names the guide */
 .provision-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; margin: 10px 14px 0; border-radius: 12px; background: var(--surface); font-size: 13px; }
 .provision-bar .grow { flex: 1; }
+
+/* CGUI.ideogram */
+.side-thumb { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; flex: none; }
+.chip input[type="checkbox"] { accent-color: var(--text); margin: 0; }
+.chip button { display: inline-flex; color: var(--text-3); }
+.chip button:hover { color: var(--text); }
+.chip-input { width: 96px; background: transparent; border: 0; outline: 0; font-size: 12.5px; color: var(--text); }
+.chip-input.num { width: 82px; }
+.caption-view { max-width: min(820px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.caption-view pre { margin: 0; padding: 16px 18px; border-radius: var(--radius); background: var(--bg); box-shadow: var(--shadow); font-size: 12px; line-height: 1.5; overflow: auto; white-space: pre-wrap; word-break: break-word; max-height: calc(100cqh - 50px); }
+.stage-frame > .drop { max-height: 100%; overflow: auto; }

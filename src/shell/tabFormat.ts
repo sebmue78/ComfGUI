@@ -28,6 +28,7 @@ export type NodePack = {
   classes: string[];
   gpu?: string[];
   note?: string;
+  packages?: string[]; // Python packages beyond the pack's requirements (PEP 508, markers allowed)
 };
 
 export type InputKind = "text" | "textarea" | "number" | "seed" | "image" | "select" | "toggle";

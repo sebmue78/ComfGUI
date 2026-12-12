@@ -74,6 +74,20 @@ try {
   }
   if (missing.length) throw new Error(`ComfyUI still lacks ${missing.join(", ")}`);
   console.log("all replacer nodes are loaded");
+  // the ideogram tab: its nodes are ComfyUI core (0.48+); ComfyUI-RMBG only adds the optional mask, so report it without failing
+  {
+    const info = await fetch("http://127.0.0.1:8188/object_info").then((r) => r.json(), () => ({}));
+    const ideo = ["Ideogram46MagicPrompt", "Ideogram46Snapback", "Ideogram4Scheduler", "ReferenceMultiLatent", "SAM3Segment"];
+    console.log(`ideogram nodes: ${ideo.map((c) => `${c} ${info[c] ? "ok" : "MISSING"}`).join(", ")}`);
+    if (!info.SAM3Segment) {
+      // why ComfyUI-RMBG did not load: its import error from ComfyUI's own log
+      const logs = await fetch("http://127.0.0.1:8188/internal/logs").then((r) => r.json(), () => "");
+      const lines = String(logs).split("\n");
+      const at = lines.map((l, i) => (/rmbg|sam3/i.test(l) ? i : -1)).filter((i) => i >= 0);
+      const show = new Set(at.flatMap((i) => [...Array(16).keys()].map((k) => i - 4 + k)));
+      console.log(`ComfyUI log around ComfyUI-RMBG:\n${[...show].filter((i) => i >= 0 && i < lines.length).sort((a, b) => a - b).map((i) => lines[i]).join("\n").slice(-6000)}`);
+    }
+  }
 
   // models wait for the licence confirmation; nothing big is downloaded here
   await page.waitForSelector("[aria-label='Set up tabs'] >> text=Models", { timeout: 120000 });
