@@ -44,7 +44,7 @@
     { "role": "vae", "label": "FLUX.2 VAE", "file": "flux2-vae.safetensors", "folder": "vae", "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors", "gb": 0.34, "licence": "flux2-vae" }
   ],
   "nodePacks": [
-    { "name": "ComfyUI-RMBG", "source": "https://github.com/1038lab/ComfyUI-RMBG", "minVersion": "3.5.1", "licence": "GPL-3.0", "classes": ["SAM3Segment"], "note": "Only for \"Only change\" (a mask from a word). Downloads the SAM3 model (Meta's SAM License) into models/sam3 on first use. Brings many Python packages; without it the tab still works, only the mask is unavailable." }
+    { "name": "ComfyUI-RMBG", "source": "https://github.com/1038lab/ComfyUI-RMBG", "minVersion": "3.5.1", "licence": "GPL-3.0", "classes": ["SAM3Segment"], "packages": ["triton-windows; sys_platform == 'win32'"], "note": "Only for \"Only change\" (a mask from a word). SAM3 needs Triton and so an NVIDIA GPU: on Windows the app adds triton-windows, on a Mac the mask is not available. Downloads the SAM3 model (Meta's SAM License) into models/sam3 on first use. Without the pack the tab still works, only the mask is unavailable." }
   ],
   "coreClasses": ["Ideogram4Scheduler", "Ideogram46MagicPrompt", "Ideogram46Snapback", "ReferenceMultiLatent", "EmptyFlux2LatentImage", "SamplerCustomAdvanced", "BasicGuider", "RandomNoise", "KSamplerSelect", "PreviewAny"],
   "credits": "Built after Ideogram's official ComfyUI templates (Ideogram 4.6: Text to Image / Image Edit) and the chapter ideas of the \"Ideogram 4.6 all in one\" tutorial workflow; the graphs are this tab's own."

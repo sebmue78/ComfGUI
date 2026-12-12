@@ -30,8 +30,9 @@ Open **Models & nodes** at the bottom of the tab's list in the sidebar:
    remote ComfyUI it shows where each file belongs.
 
 The only custom node pack is **ComfyUI-RMBG**, and only for **Only change**: it brings SAM3, which finds an area
-in the picture from a word. It downloads the SAM3 model into `models/sam3` the first time you use it. Everything
-else works without it.
+in the picture from a word. It downloads the SAM3 model into `models/sam3` the first time you use it. SAM3 runs on
+Triton, so it needs an NVIDIA GPU: on Windows the app adds `triton-windows` for it, on a Mac the mask is not
+available. Everything else works without it.
 
 ## Create
 
